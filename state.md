@@ -31,7 +31,7 @@
 
 | 维度 | 当前值 | 证据 |
 | --- | --- | --- |
-| 仓库 | `E:/ShunFood`，分支 `main`，阶段 0+1 提交 `be3843b` 已推送 `origin/main`；远端 `git@github.com:lovegit27/ShunF.git` | `git log --oneline -3`、`git push origin main` |
+| 仓库 | `E:/ShunFood`，分支 `main`，阶段 0+1 提交 `be3843b`、台账提交 `efcc80d` 已推送 `origin/main`；远端已设为公开，CI run #1/#2 均成功 | `git log --oneline -3`、`git push origin main`、Actions API |
 | 后端 | Spring Boot 3.2.5 / Java 17 目标 / MyBatis-Plus 3.5.7 / Flyway 9.22.3 / Bean Validation | `backend/pom.xml`、`backend/src/main/resources/application.yml` |
 | 后端构建产物 | `backend/target/` 本地存在，已被 `.gitignore` 排除、不再跟踪 | `git ls-files -ci --exclude-standard` |
 | 数据库 | MySQL 8，10 张表；Flyway 管理：`db/migration/V1__baseline.sql`（建表+种子）、`V2__constraints.sql`（昵称唯一、待回应邀约唯一生成列、索引、20 个外键）；旧手写 `schema.sql`/`migration-v2/v3.sql` 已删除 | `backend/src/main/resources/db/migration/`、`flyway_schema_history` 版本 2 |
@@ -39,8 +39,8 @@
 | 前端构建 | `shunlu-frontend/dist` 存在（构建产物，已忽略）；`npm run build:h5` 可复现 | `npm run build:h5` |
 | 单元/集成测试 | `backend/src/test/java/com/shunlu/BackendIntegrationTest.java` 9 个集成测试（`shunlu_test` 库）；CI `.github/workflows/ci.yml` | `mvn test` → 9/9 |
 | 自动化验收 | `scripts/acceptance.sh`、`scripts/ws-acceptance.mjs`、`scripts/smoke-social.ps1`、`scripts/ui-check.ps1`；Maven Wrapper `backend/mvnw`、`mvnw.cmd` | `scripts/`、`backend/mvnw*` |
-| 验收基线 | 2026-12-15 实测：`mvn test` 9/9、业务断言 93/93、推送断言 21/21、H5 type-check/build 通过、既有库 Flyway 迁移成功 | 见 §3、§5 |
-| 工作区 | 阶段 0+1 变更未提交：`.gitignore`、README/实现说明/台账、`backend/`（pom/源码/迁移/测试/wrapper）、`shunlu-frontend/`、`scripts/`、`.github/`；`git ls-files -ci --exclude-standard` 无输出 | `git status --short` |
+| 验收基线 | 2026-12-15 实测：`mvn test` 9/9、业务断言 93/93、推送断言 21/21、H5 type-check/build 通过、既有库 Flyway 迁移成功、GitHub Actions CI #1/#2 成功 | 见 §3、§5 |
+| 工作区 | 阶段 0+1 与台账已提交推送（本次 CI 记录追加为最新 docs 提交）；`git ls-files -ci --exclude-standard` 无输出 | `git status --short`、`git log --oneline -3` |
 | 文档 | `产品方案.md`、`项目实现说明.md`、`项目Skill使用说明.md`、`shunlu-frontend/README.md`、`state.md`、`plan.md`、`AGENTS.md` | 仓库根目录、`shunlu-frontend/` |
 | 项目内 Skills | 无（原 `.omp/skills/` 76 个文件已删除，仅保留使用说明文档） | `git ls-files .omp` 无输出 |
 
@@ -66,7 +66,7 @@
 | `npm run type-check`（shunlu-frontend） | 2026-12-15 | 通过 | `node_modules` 已安装 |
 | `npm run build:h5`（shunlu-frontend） | 2026-12-15 | `DONE Build complete.` | 同上 |
 | `npm ci --dry-run`（shunlu-frontend） | 2026-12-15 | 通过（lock 与 package.json 同步） | 无 |
-| GitHub Actions `.github/workflows/ci.yml` | 2026-12-15 | `[未验证]`：已推送 `be3843b` 触发；私有仓库缺少 `gh`/API 凭证且 browser relay 未连接，无法读取远程运行结果 | 提供 GitHub 登录/Token 或查看 Actions 页面 |
+| GitHub Actions `.github/workflows/ci.yml` | 2026-12-15 | 成功：run #1 `49492737034`（`be3843b`）backend/frontend 均 success；run #2 `49492930944`（`efcc80d`）均 success | 公开仓库可直接查 Actions API |
 | prod profile CORS/WS/密钥 fail-fast | 2026-11-22（历史记录） | 通过 | 需 prod 环境变量 |
 | 登录页真机尺寸验收（Chrome 639×1015） | 2026-11-22（历史记录） | 通过：仅品牌+登录，无 tabBar；注册/登录/退出/401/守卫全链路 | 后端 `:8080`、H5 `:5173` |
 
@@ -82,6 +82,16 @@
 | K-6 | 工程 | 阶段 2 待办：登录限流、JWT 吊销/刷新、WS ticket、列表分页、N+1 查询、多实例调度锁、部署与监控 | 当前仍适合小范围试跑，未达生产运维要求 | `待开始` |
 
 ## 5. 执行日志
+
+### 2026-12-15 · T-009 确认远程 CI 首次运行
+
+- 变更：仓库设为公开后，核验 GitHub Actions 运行结果；更新 `state.md` 快照与验证状态。
+- 验证：
+  - `curl https://api.github.com/repos/lovegit27/ShunF/actions/runs?per_page=10` → `total_count: 2`，两次均 `status: completed`、`conclusion: success`。
+  - run #1 `49492737034`（`be3843b`，https://github.com/lovegit27/ShunF/actions/runs/49492737034）：`backend` success、`frontend` success。
+  - run #2 `49492930944`（`efcc80d`，https://github.com/lovegit27/ShunF/actions/runs/49492930944）：`backend` success、`frontend` success。
+- 状态：`已完成`
+- 后续：无；可进入阶段 2（登录限流、JWT 吊销/刷新、WS ticket、分页与 N+1、多实例调度锁、部署与监控）。
 
 ### 2026-12-15 · T-008 提交推送阶段 0+1 并确认 CI
 
