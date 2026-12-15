@@ -1,0 +1,20 @@
+{
+  "name": "顺路带个饭",
+  "appid": "",
+  "description": "同性 · 同栋的楼栋互助公告板",
+  "versionName": "1.0.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "vueVersion": "3",
+  "app-plus": {
+    "usingComponents": true
+  },
+  "h5": {
+    "title": "顺路带个饭",
+    "router": { "mode": "hash" }
+  },
+  "mp-weixin": {
+    "appid": "",
+    "setting": { "urlCheck": false }
+  }
+}

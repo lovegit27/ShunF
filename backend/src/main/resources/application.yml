@@ -1,0 +1,30 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/shunlu}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:1234}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+
+# JWT（HS256）：生产环境用 SHUNLU_TOKEN_SECRET 注入至少 32 字节的随机密钥
+shunlu:
+  token-secret: ${SHUNLU_TOKEN_SECRET:dev-only-shunlu-secret-0123456789abcdef0123456789abcdef}
+  token-expire-days: 7
+  # WebSocket Origin 白名单，逗号分隔；生产设置为前端域名
+  ws-allowed-origins: ${SHUNLU_WS_ORIGINS:*}
+  # HTTP CORS 白名单，逗号分隔；生产设置为前端域名
+  cors-allowed-origins: ${SHUNLU_CORS_ORIGINS:*}
+
+logging:
+  level:
+    com.shunlu: debug

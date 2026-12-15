@@ -1,0 +1,88 @@
+# IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# Eclipse
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache
+
+# VS Code
+.vscode/
+
+# Maven
+target/
+!target/site
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+release.properties
+
+# Gradle
+.gradle/
+build/
+!build/reports
+!build/docs
+gradle-app.setting
+gradlew.bat.bak
+
+# Java
+*.class
+*.log
+hs_err_pid*
+
+# 本地配置、密钥、环境文件
+.env
+.env.local
+.env.*.local
+application-local.yml
+application-local.yaml
+application-local.properties
+*.keystore
+*.p12
+*.pem
+*.key
+
+# 数据库导出、备份
+*.sql.bak
+*.dump
+
+# 日志
+logs/
+log/
+
+# 操作系统
+.DS_Store
+Thumbs.db
+
+# Docker
+.dockerignore
+
+# 临时文件、压缩包
+*.tmp
+*.temp
+*.zip
+*.tar.gz
+*.rar
+
+# AI 工具 / Cursor / Omp 缓存（按需保留）
+.ai/
+.cursor/
+omp-cache/
+
+# Node（如果前端子模块）
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# 测试数据、本地上传文件
+upload/
+temp-file/

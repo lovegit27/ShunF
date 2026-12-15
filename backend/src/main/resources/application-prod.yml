@@ -1,0 +1,39 @@
+# ============================================================
+# 生产 profile：所有敏感项必须由环境变量注入，缺失即启动失败
+# 启动：SPRING_PROFILES_ACTIVE=prod java -jar shunlu-backend.jar
+# ============================================================
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  # 位于 Nginx / 网关之后时，正确识别 scheme 与客户端 IP
+  forward-headers-strategy: framework
+
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:10}
+      minimum-idle: ${DB_POOL_MIN:2}
+      connection-timeout: 3000
+
+mybatis-plus:
+  configuration:
+    # 生产只走 slf4j，默认 INFO 级别不打印 SQL / 参数
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+logging:
+  level:
+    root: info
+    com.shunlu: info
+
+shunlu:
+  # 必填：HS256 密钥至少 32 字节
+  token-secret: ${SHUNLU_TOKEN_SECRET}
+  token-expire-days: ${SHUNLU_TOKEN_EXPIRE_DAYS:7}
+  # 必填：前端域名白名单，逗号分隔
+  ws-allowed-origins: ${SHUNLU_WS_ORIGINS}
+  cors-allowed-origins: ${SHUNLU_CORS_ORIGINS}
