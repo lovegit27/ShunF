@@ -42,13 +42,17 @@
 | PLAN-20261215-01 | 2026-12-15 | 重建干净 Git 历史，排除已忽略文件 | `已完成` | 4/4 |
 | PLAN-20261215-02 | 2026-12-15 | 删除项目内全部 skill，降低模型上下文干扰 | `已完成` | 2/2 |
 | PLAN-20261215-03 | 2026-12-15 | 工程阶段 0 + 阶段 1：仓库收敛、数据一致性与测试 CI | `已完成` | 8/8 |
-| PLAN-20261215-04 | 2026-12-15 | 工程阶段 2：认证安全、HTTP 语义、分页/N+1、调度锁与部署配置 | `执行中` | 0/6 |
+| PLAN-20261215-04 | 2026-12-15 | 工程阶段 2：认证安全、HTTP 语义、分页/N+1、调度锁与部署配置 | `已完成` | 6/6 |
 
 ## 2. 当前计划
 
+无进行中的计划。
+
+## 3. 计划归档
+
 ### PLAN-20261215-04 · 工程阶段 2：认证安全、HTTP 语义、分页/N+1、调度锁与部署配置
 
-- 状态：`执行中`
+- 状态：`已完成`
 - 关联：`state.md` §5 · 2026-12-15 · T-010
 - 目标：完成阶段 2：登录失败限流/锁定、JWT 服务端失效、登出接口、WS 短期 ticket、统一 HTTP 状态码、列表分页与 N+1 修复、调度分布式锁、Actuator 健康检查、生产前端构建约束、部署/备份配置。
 - 范围外：P1/P2 新功能（支付、学籍审核、轻社区）；不引入 Redis/消息队列；不做 UI 整体改版。
@@ -60,13 +64,32 @@
 | T3 | 分页与 N+1：`PageResp` 统一订单/邀约/消息列表分页（page/size 上限），列表批量填充用户/档口；`findFriendship` 改点查；前端与脚本适配 | 分页集成测试（total/hasMore/边界）、`mvn test`、验收脚本通过 | `已完成` |
 | T4 | 调度分布式锁：引入 ShedLock + `shedlock` 表，覆盖超时下架/邀约过期/通知清理 | 集成测试验证锁被占用时不会重复执行；多实例语义说明 | `已完成` |
 | T5 | 生产与运维：Actuator health；生产构建强制 `VITE_API_BASE`（CI 注入）；Dockerfile/compose、Nginx HTTPS/wss 模板、MySQL 备份脚本与文档 | `npm run build:h5` 无 env 失败/有 env 成功；`docker compose config` 通过；文档/配置检查 | `已完成` |
-| T6 | 回归与台账：`mvn test`、前端 type-check/build、启动后端跑 acceptance/ws 脚本、prod 配置检查、更新 `state.md`/文档并提交推送确认 CI | 全量验证留证；CI 成功 | `进行中` |
+| T6 | 回归与台账：`mvn test`、前端 type-check/build、启动后端跑 acceptance/ws 脚本、prod 配置检查、更新 `state.md`/文档并提交推送确认 CI | 全量验证留证；CI 成功（run #4 `49496117280`） | `已完成` |
+
+#### 落地内容
+
+| 领域 | 变更 |
+| --- | --- |
+| 认证安全 | Flyway V3；`LoginGuard`（5 次/15 分钟锁 15 分钟）；JWT `purpose/ver` + 默认 1 天；`/api/auth/logout` 递增 `token_version`；`/api/auth/ws-ticket` 60 秒 ticket；握手校验 ticket 类型与版本 |
+| HTTP/日志 | `GlobalExceptionHandler` 返回真实 HTTP 状态；`request.ts` 与 PowerShell 脚本兼容非 2xx；日志走 slf4j |
+| 分页/N+1 | `PageResp` + 订单/邀约/消息分页（size≤50）；`fillAll`/`fillInvites`/`fillThanksList` 批量填充；`findFriendship` 点查 |
+| 调度与运维 | ShedLock + `shedlock` 表覆盖超时下架/邀约过期/通知清理；Actuator health；生产前端构建强制 `VITE_API_BASE` |
+| 部署 | `backend/Dockerfile`、`shunlu-frontend/Dockerfile`、`docker-compose.yml`、`deploy/nginx.conf`、`.env.example`、`scripts/check-prod-env.sh`、`scripts/backup-mysql.sh`、README §九 |
+| 测试 | 集成测试扩至 13 个；验收/WS/破冰脚本与文档同步 |
+
+#### 验证
+
+- `mvn test`：13/13 通过（删除 `shunlu_test` 后空库 Flyway V1–V3 成功）；本地连续 3 次全绿。
+- 既有 `shunlu` 库 Flyway：V2 → V3 成功。
+- `bash scripts/acceptance.sh`：93/93；`node scripts/ws-acceptance.mjs`：22/22（ticket 握手，access token 拒绝）；`smoke-social.ps1`：ALL PASSED。
+- 前端：`type-check` 通过；无 `VITE_API_BASE` 构建退出 1，注入后 `DONE Build complete.`。
+- 运维：`check-prod-env.sh` 合法通过/非法 7 项失败；`docker compose config -q` 通过；`/actuator/health` 返回 `{"status":"UP"}`。
+- 远程 CI：run #4 `49496117280`（`8ca278b`）backend/frontend 均 success；Docker 镜像实际构建/启动 `[未验证]`（本机 daemon 未运行）。
 
 #### 变更记录
 
 - 2026-12-15：登记并开始执行。
-
-## 3. 计划归档
+- 2026-12-15：T1–T6 完成；阶段 2 提交 `8ca278b` 已推送，CI run #4 成功。
 
 ### PLAN-20261215-03 · 工程阶段 0 + 阶段 1：仓库收敛、数据一致性与测试 CI
 
