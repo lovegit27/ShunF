@@ -31,7 +31,7 @@
 
 | 维度 | 当前值 | 证据 |
 | --- | --- | --- |
-| 仓库 | `E:/ShunFood`，分支 `main`，单一初始提交（历史已重建，旧 `origin` 已移除，待绑定新仓库） | `git log --oneline --all` |
+| 仓库 | `E:/ShunFood`，分支 `main`，单一初始提交（历史已重建），远端 `git@github.com:lovegit27/ShunF.git` | `git log --oneline --all`、`git remote -v` |
 | 后端 | Spring Boot 3.2.5 / Java 17 目标 / MyBatis-Plus 3.5.7 | `backend/pom.xml` |
 | 后端构建产物 | `backend/target/shunlu-backend-0.0.1-SNAPSHOT.jar` 本地存在，已被 `.gitignore` 排除、不再跟踪 | `git ls-files -ci --exclude-standard` |
 | 数据库 | MySQL 8，10 张表；`schema.sql` + `migration-v2.sql` + `migration-v3.sql` | `backend/src/main/resources/` |
@@ -72,10 +72,20 @@
 | K-1 | 测试 | 后端无单元测试、无 CI，回归依赖手工脚本 | 重构风险靠验收脚本兜底 | `待开始` |
 | K-2 | 流程 | `frontend/src` 与 `shunlu-frontend/src` 靠手工复制同步，仅框架文件存在差异 | 双份源码可能漂移 | 观察 |
 | K-3 | 环境 | 验收脚本硬依赖本机 MySQL 与已启动后端 | 无法在纯前端环境复跑 | 已知 |
-| K-4 | 仓库 | 已重建历史并排除 `.idea/`、`backend/target/`；新仓库地址待绑定 | 无 | 已完成 |
+| K-4 | 仓库 | 已重建历史并排除 `.idea/`、`backend/target/`；已绑定并推送至 `lovegit27/ShunF.git` | 无 | 已完成 |
 | K-5 | 文档 | `项目Skill使用说明.md` 自述“本轮未显式加载技能文件”，与实际执行方式需保持一致 | 说明性偏差 | 已知 |
 
 ## 5. 执行日志
+
+### 2026-12-15 · T-005 推送干净历史至新远程仓库
+
+- 变更：
+  - `git remote add origin git@github.com:lovegit27/ShunF.git`。
+  - `git push -u origin main` 推送单一初始提交。
+- 验证：
+  - `git push` 输出 `* [new branch] main -> main`，已设置上游 `origin/main`。
+- 状态：`已完成`
+- 后续：无。
 
 ### 2026-12-15 · T-004 重建干净 Git 历史（PLAN-20261215-01）
 
