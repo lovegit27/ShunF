@@ -42,6 +42,7 @@
 | 验收基线 | 93/93 业务断言、21/21 推送断言、H5 构建、prod CORS/WS 校验通过 | 来源：`项目Skill使用说明.md` §3.8（2026-11-22 记录），**本轮未重跑**；本轮登录页改动验证见 §3 |
 | 工作区 | 干净；`.idea/`、`backend/.idea/`、`backend/target/` 等已忽略文件不再受跟踪 | `git status --short`、`git ls-files -ci --exclude-standard` |
 | 文档 | `产品方案.md`、`项目实现说明.md`、`项目Skill使用说明.md`、`state.md`、`plan.md`、`AGENTS.md` | 仓库根目录 |
+| 项目内 Skills | 无（原 `.omp/skills/` 76 个文件已删除，仅保留使用说明文档） | `git ls-files .omp` 无输出 |
 
 ## 2. 里程碑
 
@@ -76,6 +77,16 @@
 | K-5 | 文档 | `项目Skill使用说明.md` 自述“本轮未显式加载技能文件”，与实际执行方式需保持一致 | 说明性偏差 | 已知 |
 
 ## 5. 执行日志
+
+### 2026-12-15 · T-006 删除项目内全部 skill（PLAN-20261215-02）
+
+- 变更：
+  - 执行 `git rm -r .omp/skills`，删除 `.omp/skills/` 下 76 个 skill 文件并移除空目录 `.omp/`。
+- 验证：
+  - `git ls-files | grep -i '\\.omp\\|SKILL\\.md'` → 无输出。
+  - 提交并推送 `origin/main` 成功，工作区干净。
+- 状态：`已完成`
+- 后续：无。
 
 ### 2026-12-15 · T-005 推送干净历史至新远程仓库
 
