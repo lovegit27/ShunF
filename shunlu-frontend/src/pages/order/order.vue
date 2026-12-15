@@ -1,6 +1,14 @@
 <template>
   <view class="page">
-    <view v-if="!order" class="empty">加载中…</view>
+<!-- #ifdef MP-WEIXIN -->
+    <view v-if="readError" class="retry" @click="load">订单更新失败，点此重试</view>
+    <!-- #endif -->
+    <!-- #ifdef MP-WEIXIN -->
+<view v-if="!order" class="empty">{{ readError ? '暂时无法查看订单' : '加载中…' }}</view>
+    <!-- #endif -->
+    <!-- #ifndef MP-WEIXIN -->
+<view v-if="!order" class="empty">加载中…</view>
+    <!-- #endif -->
 
     <view v-else>
       <view class="banner" :class="bannerClass">{{ bannerText }}</view>
@@ -21,13 +29,24 @@
 
       <view class="card">
         <view class="label">下单方</view>
-        <view class="person">{{ order.buyerName }} · {{ order.building }} {{ order.room }}</view>
+        <!-- #ifdef MP-WEIXIN -->
+<view class="person">{{ order.buyerName }} · {{ order.building }} {{ role === 'viewer' ? dormFloor(order.room) : order.room }}</view>
+    <!-- #endif -->
+    <!-- #ifndef MP-WEIXIN -->
+<view class="person">{{ order.buyerName }} · {{ order.building }} {{ order.room }}</view>
+    <!-- #endif -->
         <view v-if="order.runnerName">
           <view class="label">顺路方</view>
           <view class="person">{{ order.runnerName }}</view>
         </view>
       </view>
 
+<!-- #ifdef MP-WEIXIN -->
+      <view v-if="step >= 0" class="progress">
+        <view v-for="(name,i) in steps" :key="name" :class="i <= step ? 'done' : ''">{{ name }}</view>
+      </view>
+      <view v-if="role === 'viewer'" class="notice">请先确认路线与时间，饭钱和跑腿费当面结算。接单后取消会记录爽约。</view>
+    <!-- #endif -->
       <view class="actions">
         <button
           v-if="role === 'buyer' && (order.status === '待接单' || order.status === '已接单')"
@@ -41,23 +60,50 @@
           <view class="muted small">线下结算，多退少补；默认按预估金额</view>
         </view>
 
+<!-- #ifdef MP-WEIXIN -->
+        <button
+          v-if="role === 'buyer' && order.status === '已送达'"
+          class="btn green"
+          :disabled="busy || readError" @click="finishMeal"
+        >确认收货</button>
+    <!-- #endif -->
+    <!-- #ifndef MP-WEIXIN -->
         <button
           v-if="role === 'buyer' && order.status === '已送达'"
           class="btn green"
           @click="doConfirm"
         >确认收货</button>
+    <!-- #endif -->
 
+<!-- #ifdef MP-WEIXIN -->
+        <button
+          v-if="role !== 'buyer' && order.status === '待接单'"
+          class="btn take"
+          :disabled="busy || readError" @click="acceptMeal"
+        >顺路，我接单 🙋</button>
+    <!-- #endif -->
+    <!-- #ifndef MP-WEIXIN -->
         <button
           v-if="role !== 'buyer' && order.status === '待接单'"
           class="btn"
           @click="doAccept"
         >顺路，我接单 🙋</button>
+    <!-- #endif -->
 
+<!-- #ifdef MP-WEIXIN -->
+        <button
+          v-if="role === 'runner' && order.status === '已接单'"
+          class="btn green"
+          :disabled="busy || readError" @click="markDelivered"
+        >我已送达</button>
+    <!-- #endif -->
+    <!-- #ifndef MP-WEIXIN -->
         <button
           v-if="role === 'runner' && order.status === '已接单'"
           class="btn green"
           @click="doDeliver"
         >我已送达</button>
+    <!-- #endif -->
 
         <button
           v-if="role === 'runner' && order.status === '已接单'"
@@ -176,6 +222,47 @@ import { userStore } from '../../stores/user'
 import type { PushEvent } from '../../stores/push'
 import { THANK_TYPES, INVITE_TYPES } from '../../constants/tags'
 
+// #ifdef MP-WEIXIN
+import { confirmStep, dormFloor } from '../../weixin/campus'
+const steps = ['待接单', '已接单', '已送达', '已完成']
+const step = computed(() => steps.indexOf(order.value?.status))
+const readError = ref(false)
+const busy = ref(false)
+let requestId = 0
+async function runAction(title: string, content: string, action: () => Promise<void>) {
+  if (busy.value || readError.value) return
+  const status = order.value.status
+  busy.value = true
+  try {
+    if (!await confirmStep(title, content, '确定')) return
+    if (status !== order.value.status) {
+      uni.showToast({ title: '订单状态已更新', icon: 'none' })
+      return
+    }
+    requestId++
+    await action()
+  } finally {
+    busy.value = false
+  }
+}
+function acceptMeal() {
+  const o = order.value
+  return runAction('确认顺路接单？',
+    [o.canteen + ' · ' + o.stallName + ' → ' + o.building + ' ' + dormFloor(o.room),
+      o.expectTime ? o.expectTime + ' 前送达' : '时间不限',
+      '预计饭钱 ¥' + o.estPrice + '，跑腿费 ¥' + o.tip + '。线下结算，接单后取消会记录爽约。'].join('\n'), doAccept)
+}
+function markDelivered() {
+  return runAction('已把饭交给同学？', '请确认已经送到约定地点，再通知对方收货。', doDeliver)
+}
+function finishMeal() {
+  if (!/^\d{1,8}(\.\d{1,2})?$/.test(actualPrice.value)) {
+    uni.showToast({ title: '请填写正确的实付饭钱', icon: 'none' })
+    return
+  }
+  return runAction('确认收到餐品？', '饭钱 ¥' + actualPrice.value + '，另有跑腿费 ¥' + order.value.tip + '。请与同学当面结清。', doConfirm)
+}
+// #endif
 const order = ref<any>(null)
 const social = ref<any>(null)
 const id = ref('')
@@ -242,8 +329,19 @@ const bannerClass = computed(() => {
 })
 
 async function load() {
+  // #ifdef MP-WEIXIN
+  const current = ++requestId
+  // #endif
   try {
+    // #ifdef MP-WEIXIN
+    const detail = await getOrder(id.value)
+    if (current !== requestId) return
+    readError.value = false
+    order.value = detail
+    // #endif
+    // #ifndef MP-WEIXIN
     order.value = await getOrder(id.value)
+    // #endif
     if (order.value && order.value.status === '已送达' && !actualPrice.value) {
       actualPrice.value = String(order.value.estPrice ?? '')
     }
@@ -251,6 +349,9 @@ async function load() {
       await loadSocial()
     }
   } catch (e) {
+    // #ifdef MP-WEIXIN
+    if (current === requestId) readError.value = true
+    // #endif
     // request 已统一提示
   }
 }
@@ -309,15 +410,36 @@ async function doConfirm() {
 }
 
 async function doCancel() {
+  // #ifdef MP-WEIXIN
+  if (busy.value || readError.value) return
+  const originalStatus = order.value.status
+  // #endif
   const reasons = role.value === 'runner' ? CANCEL_REASONS_RUNNER : CANCEL_REASONS_BUYER
   uni.showActionSheet({
     itemList: reasons,
     success: async (res) => {
+      // #ifdef MP-WEIXIN
+      if (busy.value) return
+      busy.value = true
+      // #endif
       try {
+        // #ifdef MP-WEIXIN
+        if (originalStatus === '已接单' && !await confirmStep('确认取消？', '接单后取消会记录爽约，请先与对方商量。', '继续取消')) return
+        if (order.value.status !== originalStatus) {
+          uni.showToast({ title: '状态已变化，请重新核对', icon: 'none' })
+          return
+        }
+        requestId++
+        // #endif
         order.value = await cancelOrder(id.value, reasons[res.tapIndex])
         uni.showToast({ title: role.value === 'runner' ? '已取消接单' : '已取消', icon: 'none' })
         await load()
       } catch (e) {}
+      // #ifdef MP-WEIXIN
+      finally {
+        busy.value = false
+      }
+      // #endif
     },
   })
 }
@@ -433,4 +555,11 @@ async function doRespond(accept: boolean) {
 .safety-row { display: flex; gap: 16rpx; margin: 12rpx 0; }
 .safety-btn { flex: 1; margin-top: 0; font-size: 26rpx; padding: 0 12rpx; height: 68rpx; line-height: 68rpx; }
 .safety-btn.danger { color: #e5484d; border-color: #f3c6c8; }
+/* #ifdef MP-WEIXIN */
+.progress { display:flex; gap:10rpx; margin:32rpx 0; }
+.progress view { flex:1; text-align:center; border-top:9rpx solid #e7e3db; color:#746e64; padding-top:16rpx; font-size:26rpx; }
+.progress .done { border-color:#ffc53b; color:#38261c; font-weight:700; }
+.notice,.retry { background:#fff0ce; color:#814212; padding:24rpx; border-radius:24rpx; font-size:27rpx; line-height:1.7; }
+.btn.take { background:#d94415; color:white; }
+/* #endif */
 </style>

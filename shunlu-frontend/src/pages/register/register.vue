@@ -8,6 +8,20 @@
       <view class="label">密码</view>
       <input class="field" :password="true" v-model="password" placeholder="密码（8 至 72 位）" />
 
+<!-- #ifdef MP-WEIXIN -->
+      <view class="label">宿舍楼 · 选择实际所在楼栋</view>
+      <view class="dorms">
+        <view v-for="d in dorms" :key="d.name" :class="['dorm',building === d.name ? 'selected' : '']" @click="chooseDorm(d)">
+          <view>{{ d.name }}</view>{{ d.gender }}生
+        </view>
+      </view>
+      <view class="label">宿舍号</view>
+      <input class="field" type="number" maxlength="5" v-model="room" placeholder="3 至 5 位数字，如 512" />
+      <view class="note">仅开放以上楼栋。同楼优先，可查看相邻楼栋的订单。</view>
+      <view class="optional" @click="expanded = !expanded">兴趣与可见范围（选填）<text>{{ expanded ? '收起' : '展开' }}</text></view>
+      <view v-if="expanded">
+    <!-- #endif -->
+    <!-- #ifndef MP-WEIXIN -->
       <view class="label">性别</view>
       <picker :range="['男', '女']" @change="onGenderChange">
         <view class="field">{{ gender }}</view>
@@ -17,7 +31,8 @@
       <view class="label">宿舍号</view>
       <input class="field" v-model="room" placeholder="512" />
 
-      <view class="label">兴趣标签（最多 5 个，用于破冰）</view>
+
+    <!-- #endif -->      <view class="label">兴趣标签（最多 5 个，用于破冰）</view>
       <view class="muted small">标签只「展示」不「筛选」，负责那句「哦你也喜欢 X」</view>
       <view v-for="g in TAG_GROUPS" :key="g.name" class="tag-group">
         <view class="tag-group-name">{{ g.name }}</view>
@@ -42,6 +57,9 @@
         <view class="muted small">{{ v.hint }}</view>
       </view>
 
+<!-- #ifdef MP-WEIXIN -->
+      </view>
+    <!-- #endif -->
       <button class="btn" :disabled="loading" @click="submit">
         {{ loading ? '注册中…' : '注册并进入' }}
       </button>
@@ -64,8 +82,23 @@ const loading = ref(false)
 const picked = ref<string[]>([])
 const tagVisibility = ref('after')
 
-const building = computed(() => (gender.value === '男' ? '3栋' : '7栋'))
-
+// #ifdef MP-WEIXIN
+const expanded = ref(false)
+const dorms = [3, 4, 7, 8].map(n => ({ name: n + '栋', gender: n < 5 ? '男' : '女' }))
+const chosenDorm = ref('')
+function chooseDorm(d: typeof dorms[number]) {
+  chosenDorm.value = d.name
+  gender.value = d.gender
+}
+// #endif
+const building = computed(() => {
+  // #ifdef MP-WEIXIN
+  return chosenDorm.value
+  // #endif
+  // #ifndef MP-WEIXIN
+  return gender.value === '男' ? '3栋' : '7栋'
+  // #endif
+})
 function onGenderChange(e: any) {
   gender.value = Number(e.detail.value) === 1 ? '女' : '男'
 }
@@ -97,6 +130,12 @@ async function submit() {
     uni.showToast({ title: '密码最多 72 位', icon: 'none' })
     return
   }
+// #ifdef MP-WEIXIN
+  if (!building.value || !/^\d{3,5}$/.test(room.value.trim())) {
+    uni.showToast({ title: !building.value ? '请选择宿舍楼' : '宿舍号应为 3 至 5 位数字', icon: 'none' })
+    return
+  }
+// #endif
   if (!room.value.trim()) {
     uni.showToast({ title: '请填写宿舍号', icon: 'none' })
     return
@@ -147,4 +186,13 @@ function backToLogin() {
 .option { background: #faf8f4; border: 1rpx solid #ece7dd; border-radius: 18rpx; padding: 20rpx 24rpx; margin-bottom: 14rpx; }
 .option.on { border-color: #e94716; background: #fff7ef; }
 .option-title { font-size: 27rpx; font-weight: 600; color: #2b2620; }
+/* #ifdef MP-WEIXIN */
+.dorms,.optional { display:flex; gap:12rpx; justify-content:space-between; }
+.dorm { flex:1; background:#f6f4ee; border-radius:24rpx; text-align:center; font-size:24rpx; padding:18rpx 0; }
+.dorm view { font-weight:bold; font-size:32rpx; }
+.selected { background:#ffda60; box-shadow:inset 0 0 0 3rpx #33271b; }
+.note { margin-top:16rpx; font-size:24rpx; color:#655e56; }
+.optional { padding:36rpx 0 0; font-size:28rpx; font-weight:600; }
+.optional text { color:#b43810; }
+/* #endif */
 </style>

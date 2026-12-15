@@ -10,7 +10,13 @@
     },
     {
       "path": "pages/index/index",
-      "style": { "navigationBarTitleText": "顺路带个饭" }
+      "style": {
+        // #ifdef MP-WEIXIN
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark",
+        // #endif
+        "navigationBarTitleText": "顺路带个饭"
+      }
     },
     {
       "path": "pages/post/post",

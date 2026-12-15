@@ -32,6 +32,7 @@
 | 维度 | 当前值 | 证据 |
 | --- | --- | --- |
 | 校园端优化 | 已完成 3/3 | PLAN-20261215-05 T3 |
+| 微信校园推广体验 | 已完成 3/3 | PLAN-20261215-06 |
 | 仓库 | `E:/ShunFood`，分支 `main`，阶段 0+1 提交 `be3843b`、阶段 2 提交 `8ca278b` 已推送；远端公开；CI 成功 run #1/#2/#4（阶段 2 run #4 `49496117280`），run #3（docs-only）在测试步骤异常秒退，已记录待观察后续 docs 提交 CI | `git log --oneline -5`、`git push origin main`、Actions 页面 |
 | 后端 | Spring Boot 3.2.5 / Java 17 目标 / MyBatis-Plus 3.5.7 / Flyway 9.22.3 / Bean Validation / Actuator / ShedLock 5.13 | `backend/pom.xml`、`backend/src/main/resources/application.yml` |
 | 后端构建产物 | `backend/target/` 本地存在，已被 `.gitignore` 排除、不再跟踪 | `git ls-files -ci --exclude-standard` |
@@ -86,6 +87,18 @@
 | K-7 | 运维 | Docker 镜像实际构建/启动、`ui-check.ps1`、多实例 WebSocket 广播（需 Redis pub/sub 或粘性会话）未在本机验证/实现 | 当前按单实例后端部署；上线前需在预发环境验证镜像与证书 | `待开始` |
 
 ## 5. 执行日志
+
+### 2026-12-15 · PLAN-20261215-06 T3 已完成
+- shunlu-frontend 中 vue-tsc --noEmit、VITE_API_BASE=http://localhost:8080 下 uni build -p mp-weixin 与 uni build 均通过。node --test tests/weixin.cjs 7/7 通过（模拟交互、时间边界、楼层、分享与平台隔离）。检查 dist/build/mp-weixin/pages/index/index.json 与 WXML，git diff --check 通过。AppID 为空，真机、真实转发与生产联调 [未验证]。
+
+### 2026-12-15 · PLAN-20261215-06 T2 已完成
+- 微信条件编译覆盖 7 个页面，新增 src/weixin/campus.ts 与 static/mp-weixin 两张本地 PNG。检查编译后 WXML 和 WXSS，首页支持下拉刷新，分享路径固定到登录页。
+
+### 2026-12-15 · PLAN-20261215-06 T1 已完成
+- 核对 src/pages/{register,post,index,order,profile}、RegisterReq 和 OrderService。默认 12:00、接单直接提交、注册选填区过长。分享需独立封面，订单列表只展示楼层。
+
+### 2026-12-15 · PLAN-20261215-06 T0 进行中
+- 计划已登记，微信构建与流程检查 [未验证]。
 
 ### 2026-12-15 · PLAN-20261215-05 T3 已完成
 - shunlu-frontend 运行 node node_modules/vue-tsc/bin/vue-tsc.js --noEmit、VITE_API_BASE=http://localhost:8080 下 uni build 和 uni build -p mp-weixin 均通过。Chrome 1200×800 和 390×844 截图见 dist/1200,800.png、dist/1576,890.png（本机忽略文件）。模拟订单检查密码显隐、搜索及清除、费用合计通过，见 dist/result.png。重建 H5 已移除模拟页。真机、真实服务全链路和性能倍数 [未验证]。

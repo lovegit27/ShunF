@@ -11,6 +11,19 @@
         <view class="muted small">当前可见性：{{ visibilityLabel(userStore.user?.tagVisibility) }}</view>
       </view>
 
+<!-- #ifdef MP-WEIXIN -->
+      <view class="my-run" v-if="activeOrders.length">
+        <view class="title">进行中 · {{ activeOrders.length }}</view>
+        <view class="route" v-for="o in activeOrders" :key="o.id" @click="openOrder(o.id)">
+          <view>
+            <view>{{ o.canteen }} → {{ o.building }}</view>
+            <view class="muted">{{ o.runnerId === userStore.user?.id ? '我来带' : '我发布' }} · {{ o.expectTime || '时间不限' }}</view>
+          </view>
+          <text>{{ o.status }} ›</text>
+        </view>
+      </view>
+      <button open-type="share" class="roommates">邀请室友一起用　↗</button>
+    <!-- #endif -->
       <!-- 好友统计（私密、故事化） -->
       <view class="card friend-card">
         <view class="friend-count">通过带饭认识了 {{ friends.count }} 个朋友</view>
@@ -104,6 +117,12 @@
 </template>
 
 <script setup lang="ts">
+// #ifdef MP-WEIXIN
+import { onShareAppMessage } from '@dcloudio/uni-app'
+import { campusShare } from '../../weixin/campus'
+onShareAppMessage(campusShare)
+// #endif
+
 import { ref, computed, watch } from 'vue'
 import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import {
@@ -136,6 +155,11 @@ const blocks = ref<any[]>([])
 const orders = ref<any[]>([])
 const orderTab = ref<'published' | 'taken'>('published')
 
+// #ifdef MP-WEIXIN
+const activeOrders = computed(() => orders.value.filter(o =>
+  ['待接单', '已接单', '已送达'].includes(o.status)
+))
+// #endif
 const published = computed(() => orders.value.filter((o) => o.buyerId === userStore.user?.id))
 const taken = computed(() => orders.value.filter((o) => o.runnerId === userStore.user?.id))
 const currentOrders = computed(() =>
@@ -207,7 +231,9 @@ async function loadMine() {
   try {
     blocks.value = (await getMyBlocks()) as any[]
   } catch (e) {}
+  // #ifndef MP-WEIXIN
   await loadOrders()
+  // #endif
 }
 
 async function doUnblock(b: any) {
@@ -231,6 +257,9 @@ onShow(() => {
     uni.reLaunch({ url: '/pages/login/login' })
     return
   }
+  // #ifdef MP-WEIXIN
+  loadOrders()
+  // #endif
   loadMine()
 })
 
@@ -308,4 +337,11 @@ async function logout() {
 .yuan-title { font-size: 29rpx; font-weight: 700; color: #2b2620; margin: 6rpx 0; }
 .tag-line { margin: 12rpx 0 6rpx; }
 .tag { display: inline-block; background: #eef4ff; color: #2f5fa8; border-radius: 10rpx; padding: 4rpx 16rpx; font-size: 23rpx; margin: 4rpx 8rpx 4rpx 0; }
+/* #ifdef MP-WEIXIN */
+.my-run { background:white; border-radius:30rpx; padding:28rpx; margin-bottom:24rpx; }
+.title { font-size:34rpx; font-weight:800; }
+.route { display:flex; align-items:center; justify-content:space-between; font-size:28rpx; font-weight:600; padding:24rpx 0 8rpx; margin-top:18rpx; border-top:2rpx dashed #dedbd4; line-height:1.6; }
+.route text { color:#ae360c; }
+.roommates { font-size:29rpx; background:#ffda60; border-radius:24rpx; margin-bottom:24rpx; line-height:86rpx; }
+/* #endif */
 </style>

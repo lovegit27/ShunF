@@ -1,18 +1,51 @@
 <template>
   <view class="page">
     <view>
+<!-- #ifdef MP-WEIXIN -->
+      <view class="mail">
+        <view class="big">{{ unread ? unread + ' 条未读通知' : '消息都看完啦' }}</view>
+        <view class="muted">待回应邀约 {{ pending.length }} · 已认识 {{ data.friendCount || 0 }} 位同学</view>
+      </view>
+      <view class="inbox">
+        <view v-for="label in tabs" :key="label" :class="tab === label ? 'active' : ''" @click="tab = label">{{ label }}</view>
+      </view>
+    <!-- #endif -->
+    <!-- #ifndef MP-WEIXIN -->
       <view class="card summary">
         <view class="big">通过带饭认识了 {{ data.friendCount || 0 }} 个朋友</view>
         <view class="muted small">私密统计，不做排行、不做对比</view>
       </view>
 
-      <!-- 通知历史（未读） -->
+
+    <!-- #endif -->      <!-- 通知历史（未读） -->
       <view class="section-title">🔔 通知（{{ unread > 0 ? unread + ' 未读' : '已读' }}）</view>
       <view v-if="notices.length" class="notice-tools">
         <text class="muted small">最近 {{ notices.length }} 条</text>
         <view v-if="unread > 0" class="chip ghost small-chip" @click="markAllRead">全部已读</view>
       </view>
-      <view v-if="notices.length === 0" class="card muted">还没有通知</view>
+      <!-- #ifdef MP-WEIXIN -->
+<view v-if="!visibleNotices.length" class="card muted">{{ tab === '未读' ? '没有未读通知' : '这里暂时没有通知' }}</view>
+    <!-- #endif -->
+    <!-- #ifndef MP-WEIXIN -->
+<view v-if="notices.length === 0" class="card muted">还没有通知</view>
+    <!-- #endif -->
+<!-- #ifdef MP-WEIXIN -->
+      <view
+        v-for="n in visibleNotices"
+        :key="'n' + n.id"
+        :class="['card', 'notice', n.readAt ? '' : 'unread']"
+        @click="openNotice(n)"
+      >
+        <view class="row">
+          <text class="who"><text v-if="!n.readAt" class="unread-mark">●</text>{{ noticeTitle(n.type) }}</text>
+          <text class="muted small">{{ fmtTime(n.createdAt) }}</text>
+        </view>
+        <view class="muted">{{ noticeText(n) }}</view>
+      </view>
+
+
+    <!-- #endif -->
+    <!-- #ifndef MP-WEIXIN -->
       <view
         v-for="n in notices"
         :key="'n' + n.id"
@@ -26,7 +59,8 @@
         <view class="muted">{{ noticeText(n) }}</view>
       </view>
 
-      <!-- 待我回应的邀约 -->
+
+    <!-- #endif -->      <!-- 待我回应的邀约 -->
       <view class="section-title">💌 待我回应（{{ pending.length }}）</view>
       <view v-if="pending.length === 0" class="card muted">暂时没有等你回应的邀约</view>
       <view v-for="inv in pending" :key="'p' + inv.id" class="card">
@@ -97,6 +131,16 @@ import { userStore } from '../../stores/user'
 import { applyUnreadCount } from '../../stores/push'
 import type { PushEventData } from '../../stores/push'
 
+// #ifdef MP-WEIXIN
+const tabs = ['全部', '未读', '订单', '互动']
+const tab = ref('全部')
+const visibleNotices = computed(() => notices.value.filter(n => {
+  if (tab.value === '未读') return !n.readAt
+  if (tab.value === '订单') return n.type.startsWith('order.')
+  if (tab.value === '互动') return !n.type.startsWith('order.')
+  return true
+}))
+// #endif
 interface Notice {
   id?: number
   type: string
@@ -295,4 +339,10 @@ async function respond(inv: any, accept: boolean) {
 .notice.unread { background: #fff7ef; border: 1rpx solid #ffe1c9; }
 .unread-mark { color: #e94716; font-size: 20rpx; margin-right: 8rpx; }
 .small-chip { padding: 8rpx 22rpx; font-size: 23rpx; }
+/* #ifdef MP-WEIXIN */
+.mail { border-radius:32rpx; background:#ffde76; padding:34rpx; line-height:1.7; }
+.inbox { display:flex; gap:12rpx; margin:28rpx 0; }
+.inbox view { flex:1; text-align:center; background:white; border-radius:40rpx; line-height:78rpx; font-size:28rpx; }
+.inbox .active { background:#302920; color:white; font-weight:700; }
+/* #endif */
 </style>
