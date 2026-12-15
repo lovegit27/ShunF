@@ -33,7 +33,17 @@ logging:
 shunlu:
   # 必填：HS256 密钥至少 32 字节
   token-secret: ${SHUNLU_TOKEN_SECRET}
-  token-expire-days: ${SHUNLU_TOKEN_EXPIRE_DAYS:7}
+  token-expire-days: ${SHUNLU_TOKEN_EXPIRE_DAYS:1}
+  ws-ticket-seconds: ${SHUNLU_WS_TICKET_SECONDS:60}
   # 必填：前端域名白名单，逗号分隔
   ws-allowed-origins: ${SHUNLU_WS_ORIGINS}
   cors-allowed-origins: ${SHUNLU_CORS_ORIGINS}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

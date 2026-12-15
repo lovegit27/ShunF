@@ -73,7 +73,11 @@ class Client {
   }
 
   async connect() {
-    const url = `${WS_BASE}/ws?token=${encodeURIComponent(this.token)}`
+    const ticketResp = await api('POST', '/api/auth/ws-ticket', this.token)
+    if (ticketResp.code !== 0) {
+      throw new Error(this.name + ' 获取 WS ticket 失败: ' + ticketResp.msg)
+    }
+    const url = `${WS_BASE}/ws?ticket=${encodeURIComponent(ticketResp.data.ticket)}`
     this.ws = new WebSocket(url)
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(this.name + ' 连接超时')), 5000)
@@ -146,9 +150,9 @@ class Client {
   }
 }
 
-/** 非法 token 应在握手阶段被拒绝：不会收到 connected，且连接不可用 */
-async function rejectsBadToken(token) {
-  const url = `${WS_BASE}/ws?token=${encodeURIComponent(token)}`
+/** 非法/非 ticket token 应在握手阶段被拒绝：不会收到 connected，且连接不可用 */
+async function rejectsBadToken(ticket) {
+  const url = `${WS_BASE}/ws?ticket=${encodeURIComponent(ticket)}`
   const ws = new WebSocket(url)
   let connected = false
   ws.addEventListener('message', (event) => {
@@ -191,6 +195,7 @@ async function main() {
   ok('心跳 ping/pong', pong !== null)
 
   ok('非法 token 握手被拒', await rejectsBadToken('abcd.efgh'))
+  ok('access token 不能直接当 WS ticket', await rejectsBadToken(A.token))
 
   // 发单 → 同栋同性在线用户收到；异性不收
   const o1 = await api('POST', '/api/orders', A.token, {

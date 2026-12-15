@@ -9,6 +9,7 @@ import com.shunlu.dto.NotificationsResp;
 import com.shunlu.dto.ReadReq;
 import com.shunlu.entity.Notification;
 import com.shunlu.mapper.NotificationMapper;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -104,6 +105,7 @@ public class NotificationService {
 
     /** 每天清理 30 天前的历史，避免无限增长 */
     @Scheduled(cron = "0 30 3 * * *")
+    @SchedulerLock(name = "cleanupNotifications", lockAtMostFor = "PT10M")
     public void cleanup() {
         notificationMapper.delete(new LambdaQueryWrapper<Notification>()
                 .lt(Notification::getCreatedAt, LocalDateTime.now().minusDays(KEEP_DAYS)));

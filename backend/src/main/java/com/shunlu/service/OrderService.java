@@ -3,6 +3,7 @@ package com.shunlu.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.shunlu.common.BizException;
+import com.shunlu.dto.PageResp;
 import com.shunlu.dto.PostOrderReq;
 import com.shunlu.entity.Order;
 import com.shunlu.entity.Stall;
@@ -10,6 +11,7 @@ import com.shunlu.entity.User;
 import com.shunlu.mapper.OrderMapper;
 import com.shunlu.mapper.StallMapper;
 import com.shunlu.mapper.UserMapper;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -107,11 +109,13 @@ public class OrderService {
      * 公告板：同栋（可扩相邻楼栋）、同性、未过期的待接单，排除自己的单与拉黑关系。
      * 楼栋与相邻楼栋均由服务端按当前用户推导，不信任客户端传值。
      */
-    public List<Order> nearby(Long uid, boolean expand) {
+    public PageResp<Order> nearby(Long uid, boolean expand, int page, int size) {
         User me = userMapper.selectById(uid);
         if (me == null) {
             throw new BizException(401, "用户不存在");
         }
+        int p = Math.max(1, page);
+        int s = Math.max(1, Math.min(50, size));
         LambdaQueryWrapper<Order> qw = new LambdaQueryWrapper<>();
         qw.eq(Order::getStatus, "待接单")
                 .eq(Order::getGender, me.getGender())
@@ -134,16 +138,24 @@ public class OrderService {
         if (!blocked.isEmpty()) {
             qw.notIn(Order::getBuyerId, blocked);
         }
-        qw.orderByAsc(Order::getCreatedAt);
-        return fillAll(orderMapper.selectList(qw));
+        long total = orderMapper.selectCount(qw);
+        qw.orderByAsc(Order::getCreatedAt).orderByAsc(Order::getId);
+        qw.last("LIMIT " + s + " OFFSET " + ((long) (p - 1) * s));
+        List<Order> rows = orderMapper.selectList(qw);
+        return PageResp.of(fillAll(rows), total, p, s);
     }
 
-    /** 我的：我发布的 + 我接的单 */
-    public List<Order> mine(Long uid) {
+    /** 我的：我发布的 + 我接的单（分页） */
+    public PageResp<Order> mine(Long uid, int page, int size) {
+        int p = Math.max(1, page);
+        int s = Math.max(1, Math.min(50, size));
         LambdaQueryWrapper<Order> qw = new LambdaQueryWrapper<>();
         qw.and(w -> w.eq(Order::getBuyerId, uid).or().eq(Order::getRunnerId, uid));
-        qw.orderByDesc(Order::getCreatedAt);
-        return fillAll(orderMapper.selectList(qw));
+        long total = orderMapper.selectCount(qw);
+        qw.orderByDesc(Order::getCreatedAt).orderByDesc(Order::getId);
+        qw.last("LIMIT " + s + " OFFSET " + ((long) (p - 1) * s));
+        List<Order> rows = orderMapper.selectList(qw);
+        return PageResp.of(fillAll(rows), total, p, s);
     }
 
     public Order detail(Long uid, Long id) {
@@ -320,6 +332,7 @@ public class OrderService {
     /** 每分钟把超过 60 分钟无人接的单标记为已下架（大厅同时按时间即时过滤） */
     @Transactional
     @Scheduled(fixedDelay = 60_000)
+    @SchedulerLock(name = "expireStaleOrders", lockAtMostFor = "PT55S")
     public void expireStale() {
         LocalDateTime deadline = LocalDateTime.now().minusMinutes(EXPIRE_MINUTES);
         List<Order> stale = orderMapper.selectList(new LambdaQueryWrapper<Order>()
@@ -382,11 +395,50 @@ public class OrderService {
     }
 
     private List<Order> fillAll(List<Order> list) {
-        List<Order> out = new ArrayList<>();
-        for (Order o : list) {
-            out.add(fill(o));
+        if (list == null || list.isEmpty()) {
+            return list == null ? new ArrayList<>() : list;
         }
-        return out;
+        Set<Long> userIds = new java.util.HashSet<>();
+        Set<Long> stallIds = new java.util.HashSet<>();
+        for (Order o : list) {
+            if (o.getBuyerId() != null) {
+                userIds.add(o.getBuyerId());
+            }
+            if (o.getRunnerId() != null) {
+                userIds.add(o.getRunnerId());
+            }
+            if (o.getStallId() != null) {
+                stallIds.add(o.getStallId());
+            }
+        }
+        Map<Long, User> users = new java.util.HashMap<>();
+        if (!userIds.isEmpty()) {
+            for (User u : userMapper.selectBatchIds(userIds)) {
+                users.put(u.getId(), u);
+            }
+        }
+        Map<Long, Stall> stalls = new java.util.HashMap<>();
+        if (!stallIds.isEmpty()) {
+            for (Stall st : stallMapper.selectBatchIds(stallIds)) {
+                stalls.put(st.getId(), st);
+            }
+        }
+        for (Order o : list) {
+            User buyer = users.get(o.getBuyerId());
+            if (buyer != null) {
+                o.setBuyerName(buyer.getNickname());
+            }
+            User runner = o.getRunnerId() == null ? null : users.get(o.getRunnerId());
+            if (runner != null) {
+                o.setRunnerName(runner.getNickname());
+            }
+            Stall stall = o.getStallId() == null ? null : stalls.get(o.getStallId());
+            if (stall != null) {
+                o.setStallName(stall.getName());
+                o.setCanteen(stall.getCanteen());
+            }
+        }
+        return list;
     }
 
     private Order fill(Order o) {

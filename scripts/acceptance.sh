@@ -127,11 +127,11 @@ expect "A 发单" 0 "$(jget "$O1" .code)"
 expect "订单固化性别" 男 "$(jget "$O1" .data.gender)"
 
 LIST_C=$(api GET "/api/orders/nearby?expand=true" "$TC")
-expect "C(女) 公告板看不到男生单" 0 "$(printf '%s' "$LIST_C" | jq --argjson id "$O1ID" '[.data[] | select(.id==$id)] | length')"
+expect "C(女) 公告板看不到男生单" 0 "$(printf '%s' "$LIST_C" | jq --argjson id "$O1ID" '[.data.items[] | select(.id==$id)] | length')"
 LIST_D0=$(api GET "/api/orders/nearby?expand=false" "$TD")
-expect "D 未扩楼栋看不到 3栋单" 0 "$(printf '%s' "$LIST_D0" | jq --argjson id "$O1ID" '[.data[] | select(.id==$id)] | length')"
+expect "D 未扩楼栋看不到 3栋单" 0 "$(printf '%s' "$LIST_D0" | jq --argjson id "$O1ID" '[.data.items[] | select(.id==$id)] | length')"
 LIST_D1=$(api GET "/api/orders/nearby?expand=true" "$TD")
-expect "D 扩相邻楼栋看到 3栋单" 1 "$(printf '%s' "$LIST_D1" | jq --argjson id "$O1ID" '[.data[] | select(.id==$id)] | length')"
+expect "D 扩相邻楼栋看到 3栋单" 1 "$(printf '%s' "$LIST_D1" | jq --argjson id "$O1ID" '[.data.items[] | select(.id==$id)] | length')"
 
 DET_C=$(api GET "/api/orders/$O1ID" "$TC")
 expect "异性不可看订单详情" 403 "$(jget "$DET_C" .code)"
@@ -162,12 +162,12 @@ expect "A 确认收货" 已完成 "$(jget "$CONF" .data.status)"
 expect "实付饭钱落库" true "$(printf '%s' "$CONF" | jq '.data.actualPrice == 17.5')"
 MINE_A=$(api GET /api/orders/mine "$TA")
 expect "我的单（发布的）含已完成订单" 已完成 \
-  "$(printf '%s' "$MINE_A" | jq -r --argjson id "$O1ID" '.data[] | select(.id==$id) | .status')"
+  "$(printf '%s' "$MINE_A" | jq -r --argjson id "$O1ID" '.data.items[] | select(.id==$id) | .status')"
 expect "我的单（发布的）记录实付" true \
-  "$(printf '%s' "$MINE_A" | jq --argjson id "$O1ID" '[.data[] | select(.id==$id) | .actualPrice == 17.5] | first')"
+  "$(printf '%s' "$MINE_A" | jq --argjson id "$O1ID" '[.data.items[] | select(.id==$id) | .actualPrice == 17.5] | first')"
 MINE_B=$(api GET /api/orders/mine "$TB")
 expect "我的单（接单的）含已完成订单" 已完成 \
-  "$(printf '%s' "$MINE_B" | jq -r --argjson id "$O1ID" '.data[] | select(.id==$id) | .status')"
+  "$(printf '%s' "$MINE_B" | jq -r --argjson id "$O1ID" '.data.items[] | select(.id==$id) | .status')"
 
 echo "== 标签可见性（完成后展示） =="
 SOC_A=$(api GET "/api/orders/$O1ID/social" "$TA")
@@ -188,7 +188,7 @@ MSG_B2=$(api GET /api/messages/mine "$TB")
 expect "过期邀约不再待回应" 0 "$(jget "$MSG_B2" .data.pendingCount)"
 SENT_A=$(api GET /api/invites/mine "$TA")
 expect "邀约状态为已过期" 已过期 \
-  "$(printf '%s' "$SENT_A" | jq -r --argjson id "$IID" '.data.sent[] | select(.id==$id) | .status')"
+  "$(printf '%s' "$SENT_A" | jq -r --argjson id "$IID" '.data.sent.items[] | select(.id==$id) | .status')"
 ACC_EXPIRED=$(api POST "/api/invites/$IID/accept" "$TB")
 expect "过期邀约不能接受" 400 "$(jget "$ACC_EXPIRED" .code)"
 
@@ -203,7 +203,7 @@ expect "A 好友数 = 1" 1 "$(jget "$FR_A" .data.count)"
 expect "结缘来源含档口" true "$(printf '%s' "$FR_A" | jq --argjson id "$UB" '[.data.friends[] | select(.partnerId==$id) | .stallName | contains("麻辣香锅")] | first')"
 MSG_B3=$(api GET /api/messages/mine "$TB")
 expect "接收方保留已处理邀约记录" 2 \
-  "$(printf '%s' "$MSG_B3" | jq '[.data.invitesReceived[] | select(.status != "待回应")] | length')"
+  "$(printf '%s' "$MSG_B3" | jq '[.data.invitesReceived.items[] | select(.status != "待回应")] | length')"
 INV2=$(api POST /api/invites "$TA" "$(jq -nc --argjson oid "$O1ID" '{orderId:$oid,type:"约饭"}')")
 expect "已是好友不能再邀约" 409 "$(jget "$INV2" .code)"
 
@@ -228,7 +228,7 @@ expect "B 回点赞" 点赞 "$(jget "$TH2" .data.type)"
 TH3=$(api POST "/api/orders/$O1ID/thanks" "$TA" '{"type":"请喝奶茶"}')
 expect "同一人重复感谢被拒" 409 "$(jget "$TH3" .code)"
 MSG_B=$(api GET /api/messages/mine "$TB")
-expect "B 收到感谢" 1 "$(jget "$MSG_B" .data.thanksReceived | jq 'length')"
+expect "B 收到感谢" 1 "$(jget "$MSG_B" .data.thanksReceived.items | jq 'length')"
 expect "互点不重复加好友" 1 "$(jget "$MSG_B" .data.friendCount)"
 
 echo "== 通知持久化与未读 =="
@@ -272,7 +272,7 @@ expect "拉黑名单可查" 1 "$(api GET /api/blocks/mine "$TA" | jq '.data | le
 O3=$(jq -nc '{stallId:2,items:"验收黄焖鸡",estPrice:16,room:"608",expectTime:"12:30"}' | api POST /api/orders "$TB" "$(cat)")
 O3ID=$(jget "$O3" .data.id)
 LIST_A=$(api GET "/api/orders/nearby?expand=true" "$TA")
-expect "拉黑后看不到对方新单" 0 "$(printf '%s' "$LIST_A" | jq --argjson id "$O3ID" '[.data[] | select(.id==$id)] | length')"
+expect "拉黑后看不到对方新单" 0 "$(printf '%s' "$LIST_A" | jq --argjson id "$O3ID" '[.data.items[] | select(.id==$id)] | length')"
 O2=$(jq -nc '{stallId:3,items:"验收螺蛳粉",estPrice:13,room:"512",expectTime:"12:10"}' | api POST /api/orders "$TA" "$(cat)")
 O2ID=$(jget "$O2" .data.id)
 ACC_BLK=$(api POST "/api/orders/$O2ID/accept" "$TB")
@@ -280,7 +280,7 @@ expect "拉黑后不能接对方单" 403 "$(jget "$ACC_BLK" .code)"
 UNB=$(api DELETE "/api/blocks/$UB" "$TA")
 expect "解除拉黑" 0 "$(jget "$UNB" .code)"
 LIST_A=$(api GET "/api/orders/nearby?expand=true" "$TA")
-expect "解除后重新可见" 1 "$(printf '%s' "$LIST_A" | jq --argjson id "$O3ID" '[.data[] | select(.id==$id)] | length')"
+expect "解除后重新可见" 1 "$(printf '%s' "$LIST_A" | jq --argjson id "$O3ID" '[.data.items[] | select(.id==$id)] | length')"
 
 echo "== 爽约记录与限制 =="
 for i in 1 2 3; do
@@ -305,7 +305,7 @@ OE=$(jq -nc '{stallId:4,items:"验收超时",estPrice:12,room:"401",expectTime:"
 OEID=$(jget "$OE" .data.id)
 $DB -e "UPDATE orders SET created_at = NOW() - INTERVAL 61 MINUTE WHERE id=$OEID" 2>/dev/null
 LIST_B=$(api GET "/api/orders/nearby?expand=true" "$TB")
-expect "过期的单不再进公告板" 0 "$(printf '%s' "$LIST_B" | jq --argjson id "$OEID" '[.data[] | select(.id==$id)] | length')"
+expect "过期的单不再进公告板" 0 "$(printf '%s' "$LIST_B" | jq --argjson id "$OEID" '[.data.items[] | select(.id==$id)] | length')"
 printf '  等待定时任务扫描（最多 75s）...\n'
 STATUS=""
 for _ in $(seq 1 15); do

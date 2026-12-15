@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
@@ -53,10 +54,12 @@ public class SocialController {
         return Result.ok(socialService.sendInvite(uid, req));
     }
 
-    /** 我收到 / 我发出的邀约 */
+    /** 我收到 / 我发出的邀约（分页） */
     @GetMapping("/invites/mine")
-    public Result<Map<String, Object>> myInvites(@RequestAttribute("uid") Long uid) {
-        return Result.ok(socialService.invitesMine(uid));
+    public Result<Map<String, Object>> myInvites(@RequestAttribute("uid") Long uid,
+                                                 @RequestParam(defaultValue = "1") int page,
+                                                 @RequestParam(defaultValue = "20") int size) {
+        return Result.ok(socialService.invitesMine(uid, page, size));
     }
 
     /** 接受邀约（即结缘） */
@@ -77,9 +80,11 @@ public class SocialController {
         return Result.ok(socialService.friends(uid));
     }
 
-    /** 消息中心：邀约与感谢聚合 */
+    /** 消息中心：邀约与感谢聚合（三类列表分页） */
     @GetMapping("/messages/mine")
-    public Result<MessagesResp> myMessages(@RequestAttribute("uid") Long uid) {
-        return Result.ok(socialService.messages(uid));
+    public Result<MessagesResp> myMessages(@RequestAttribute("uid") Long uid,
+                                           @RequestParam(defaultValue = "1") int page,
+                                           @RequestParam(defaultValue = "20") int size) {
+        return Result.ok(socialService.messages(uid, page, size));
     }
 }

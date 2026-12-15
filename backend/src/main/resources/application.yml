@@ -25,11 +25,23 @@ mybatis-plus:
 # JWT（HS256）：生产环境用 SHUNLU_TOKEN_SECRET 注入至少 32 字节的随机密钥
 shunlu:
   token-secret: ${SHUNLU_TOKEN_SECRET:dev-only-shunlu-secret-0123456789abcdef0123456789abcdef}
-  token-expire-days: 7
+  # access token 默认 1 天；登出/失效通过 users.token_version 服务端吊销
+  token-expire-days: ${SHUNLU_TOKEN_EXPIRE_DAYS:1}
+  # WebSocket 握手短期 ticket 有效期（秒，1-300）
+  ws-ticket-seconds: ${SHUNLU_WS_TICKET_SECONDS:60}
   # WebSocket Origin 白名单，逗号分隔；生产设置为前端域名
   ws-allowed-origins: ${SHUNLU_WS_ORIGINS:*}
   # HTTP CORS 白名单，逗号分隔；生产设置为前端域名
   cors-allowed-origins: ${SHUNLU_CORS_ORIGINS:*}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
 
 logging:
   level:

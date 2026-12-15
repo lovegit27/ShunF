@@ -129,7 +129,28 @@ async function load() {
     return
   }
   try {
-    data.value = await getMessages()
+    const merged: any = {
+      invitesReceived: [],
+      invitesSent: [],
+      thanksReceived: [],
+      pendingCount: 0,
+      friendCount: 0,
+    }
+    for (let page = 1; page <= 20; page++) {
+      const resp: any = await getMessages(page, 50)
+      const received = resp.invitesReceived || {}
+      const sent = resp.invitesSent || {}
+      const thanks = resp.thanksReceived || {}
+      merged.invitesReceived.push(...(received.items || []))
+      merged.invitesSent.push(...(sent.items || []))
+      merged.thanksReceived.push(...(thanks.items || []))
+      merged.pendingCount = resp.pendingCount || 0
+      merged.friendCount = resp.friendCount || 0
+      if (!received.hasMore && !sent.hasMore && !thanks.hasMore) {
+        break
+      }
+    }
+    data.value = merged
   } catch (e) {}
 }
 

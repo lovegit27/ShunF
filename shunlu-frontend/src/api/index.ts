@@ -1,5 +1,32 @@
 import { request } from './request'
 
+export interface PageResp<T> {
+  items: T[]
+  total: number
+  page: number
+  size: number
+  hasMore: boolean
+}
+
+/** 依次拉取所有分页（用于保持现有页面“一次展示全部历史”的交互） */
+export async function fetchAllPages<T = any>(
+  fetcher: (page: number, size: number) => Promise<PageResp<T>>,
+  size = 50,
+  maxPages = 20
+): Promise<T[]> {
+  const out: T[] = []
+  for (let page = 1; page <= maxPages; page++) {
+    const resp = (await fetcher(page, size)) as PageResp<T>
+    if (resp && Array.isArray(resp.items)) {
+      out.push(...resp.items)
+    }
+    if (!resp || !resp.hasMore) {
+      break
+    }
+  }
+  return out
+}
+
 // ---------- 认证 ----------
 export function register(data: {
   nickname: string
@@ -20,6 +47,16 @@ export function login(data: { nickname: string; password: string }) {
 
 export function getMe() {
   return request({ url: '/api/auth/me' })
+}
+
+/** 登出：服务端递增 token_version，使旧 token 立即失效 */
+export function logout() {
+  return request({ url: '/api/auth/logout', method: 'POST' })
+}
+
+/** 获取 WebSocket 握手用短期 ticket（默认 60 秒） */
+export function getWsTicket() {
+  return request({ url: '/api/auth/ws-ticket', method: 'POST' })
 }
 
 /** 改资料：兴趣标签（≤5）、标签可见性、简介、昵称 */
@@ -51,12 +88,18 @@ export function createOrder(data: {
   return request({ url: '/api/orders', method: 'POST', data })
 }
 
-export function getNearby(params: { building: string; adjacent?: string; expand?: boolean }) {
+export function getNearby(params: {
+  building: string
+  adjacent?: string
+  expand?: boolean
+  page?: number
+  size?: number
+}) {
   return request({ url: '/api/orders/nearby', data: params })
 }
 
-export function getMyOrders() {
-  return request({ url: '/api/orders/mine' })
+export function getMyOrders(page = 1, size = 50) {
+  return request({ url: '/api/orders/mine?page=' + page + '&size=' + size })
 }
 
 export function getOrder(id: number | string) {
@@ -119,8 +162,8 @@ export function sendInvite(data: {
   return request({ url: '/api/invites', method: 'POST', data })
 }
 
-export function getMyInvites() {
-  return request({ url: '/api/invites/mine' })
+export function getMyInvites(page = 1, size = 50) {
+  return request({ url: '/api/invites/mine?page=' + page + '&size=' + size })
 }
 
 export function respondInvite(id: number | string, accept: boolean) {
@@ -131,8 +174,8 @@ export function getMyFriends() {
   return request({ url: '/api/friends/mine' })
 }
 
-export function getMessages() {
-  return request({ url: '/api/messages/mine' })
+export function getMessages(page = 1, size = 50) {
+  return request({ url: '/api/messages/mine?page=' + page + '&size=' + size })
 }
 
 // ---------- 通知：推送历史 + 未读 ----------

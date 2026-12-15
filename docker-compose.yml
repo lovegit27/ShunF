@@ -1,0 +1,54 @@
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-shunlu}
+      MYSQL_USER: ${MYSQL_USER:-shunlu}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请设置 MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请设置 MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-shunlu}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-shunlu}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?请设置 MYSQL_PASSWORD}
+      SHUNLU_TOKEN_SECRET: ${SHUNLU_TOKEN_SECRET:?请设置 SHUNLU_TOKEN_SECRET}
+      SHUNLU_TOKEN_EXPIRE_DAYS: ${SHUNLU_TOKEN_EXPIRE_DAYS:-1}
+      SHUNLU_WS_TICKET_SECONDS: ${SHUNLU_WS_TICKET_SECONDS:-60}
+      SHUNLU_WS_ORIGINS: ${SHUNLU_WS_ORIGINS:?请设置 SHUNLU_WS_ORIGINS}
+      SHUNLU_CORS_ORIGINS: ${SHUNLU_CORS_ORIGINS:?请设置 SHUNLU_CORS_ORIGINS}
+      SERVER_PORT: 8080
+    depends_on:
+      mysql:
+        condition: service_healthy
+    expose:
+      - "8080"
+
+  frontend:
+    build:
+      context: ./shunlu-frontend
+      args:
+        VITE_API_BASE: ${VITE_API_BASE:?请设置 VITE_API_BASE（https://域名）}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/certs:/etc/nginx/certs:ro
+
+volumes:
+  mysql-data:

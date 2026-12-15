@@ -1,5 +1,5 @@
 import { BASE_URL } from '../api/request'
-import { getUnreadCount } from '../api/index'
+import { getUnreadCount, getWsTicket } from '../api/index'
 import { userStore } from './user'
 
 /**
@@ -41,10 +41,11 @@ let retryTimer: number | null = null
 let heartbeatTimer: number | null = null
 let retry = 0
 let manualClose = false
+let connecting = false
 let unreadCount = 0
 
-function wsUrl(): string {
-  return BASE_URL.replace(/^http/, 'ws') + '/ws?token=' + encodeURIComponent(userStore.token)
+function wsUrl(ticket: string): string {
+  return BASE_URL.replace(/^http/, 'ws') + '/ws?ticket=' + encodeURIComponent(ticket)
 }
 
 function toastFor(evt: PushEvent): string | null {
@@ -181,12 +182,28 @@ function cleanupSocket() {
   }
 }
 
-function open() {
-  if (!userStore.token || socket) {
+async function open() {
+  if (!userStore.token || socket || connecting) {
     return
   }
+  connecting = true
   manualClose = false
-  const task = uni.connectSocket({ url: wsUrl(), complete: () => {} })
+  let ticket = ''
+  try {
+    const resp = (await getWsTicket()) as { ticket?: string }
+    ticket = resp.ticket || ''
+  } catch (e) {
+    ticket = ''
+  } finally {
+    connecting = false
+  }
+  if (manualClose || !userStore.token || socket || !ticket) {
+    if (!ticket && userStore.token && !manualClose) {
+      scheduleReconnect()
+    }
+    return
+  }
+  const task = uni.connectSocket({ url: wsUrl(ticket), complete: () => {} })
   socket = task
   task.onOpen(() => {
     retry = 0

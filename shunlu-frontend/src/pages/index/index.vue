@@ -56,7 +56,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
-import { getNearby, getMyOrders } from '../../api/index'
+import { getNearby, getMyOrders, fetchAllPages } from '../../api/index'
 import { userStore, adjacentBuilding } from '../../stores/user'
 import type { PushEvent } from '../../stores/push'
 
@@ -94,18 +94,21 @@ async function loadList() {
   }
   const user = userStore.user
   try {
-    const data: any = await getNearby({
-      building: user.building,
-      adjacent: adjacentBuilding(user.building),
-      expand: expand.value,
-    })
-    list.value = (data as any[]) || []
+    list.value = await fetchAllPages<any>((page, size) =>
+      getNearby({
+        building: user.building,
+        adjacent: adjacentBuilding(user.building),
+        expand: expand.value,
+        page,
+        size,
+      }) as any
+    )
   } catch (e) {
     list.value = []
   }
   try {
-    const data: any = await getMyOrders()
-    mine.value = ((data as any[]) || []).filter(
+    const allMine = await fetchAllPages<any>((page, size) => getMyOrders(page, size) as any)
+    mine.value = allMine.filter(
       (o) => o.buyerId === user.id && ACTIVE_STATUS.includes(o.status)
     )
   } catch (e) {

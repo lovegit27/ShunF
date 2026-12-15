@@ -113,6 +113,8 @@ import {
   getMyBlocks,
   unblockUser,
   getMyOrders,
+  fetchAllPages,
+  logout as logoutRequest,
 } from '../../api/index'
 import { userStore } from '../../stores/user'
 import type { PushEvent } from '../../stores/push'
@@ -179,7 +181,7 @@ async function loadOrders() {
     return
   }
   try {
-    orders.value = (await getMyOrders()) as any[]
+    orders.value = await fetchAllPages<any>((page, size) => getMyOrders(page, size) as any)
   } catch (e) {
     orders.value = []
   }
@@ -248,7 +250,12 @@ async function saveProfile() {
   }
 }
 
-function logout() {
+async function logout() {
+  try {
+    await logoutRequest()
+  } catch (e) {
+    // 网络失败也清理本地登录态；服务端 token 会在有效期后失效
+  }
   userStore.clear()
   friends.value = { count: 0, friends: [] }
   blocks.value = []

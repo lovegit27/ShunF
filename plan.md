@@ -42,10 +42,29 @@
 | PLAN-20261215-01 | 2026-12-15 | 重建干净 Git 历史，排除已忽略文件 | `已完成` | 4/4 |
 | PLAN-20261215-02 | 2026-12-15 | 删除项目内全部 skill，降低模型上下文干扰 | `已完成` | 2/2 |
 | PLAN-20261215-03 | 2026-12-15 | 工程阶段 0 + 阶段 1：仓库收敛、数据一致性与测试 CI | `已完成` | 8/8 |
+| PLAN-20261215-04 | 2026-12-15 | 工程阶段 2：认证安全、HTTP 语义、分页/N+1、调度锁与部署配置 | `执行中` | 0/6 |
 
 ## 2. 当前计划
 
-无进行中的计划。
+### PLAN-20261215-04 · 工程阶段 2：认证安全、HTTP 语义、分页/N+1、调度锁与部署配置
+
+- 状态：`执行中`
+- 关联：`state.md` §5 · 2026-12-15 · T-010
+- 目标：完成阶段 2：登录失败限流/锁定、JWT 服务端失效、登出接口、WS 短期 ticket、统一 HTTP 状态码、列表分页与 N+1 修复、调度分布式锁、Actuator 健康检查、生产前端构建约束、部署/备份配置。
+- 范围外：P1/P2 新功能（支付、学籍审核、轻社区）；不引入 Redis/消息队列；不做 UI 整体改版。
+
+| # | 任务 | 验收方式 | 状态 |
+| --- | --- | --- | --- |
+| T1 | 认证安全：Flyway V3 `login_attempts`/`token_version`；登录失败限流锁定；JWT 含 version、默认有效期缩短；`POST /api/auth/logout` 失效旧 token；WS 改用 `/api/auth/ws-ticket` 短期 ticket | 集成测试覆盖错误 5 次后 429、登出后旧 token 401、WS ticket 与 access token 隔离；脚本同步 | `已完成` |
+| T2 | 补齐 HTTP 状态码语义与日志：`GlobalExceptionHandler` 返回对应 HTTP 状态；`request.ts` 适配；PowerShell 脚本兼容非 2xx；日志走 slf4j | 集成测试断言 HTTP 400/409/429/401；验收脚本通过 | `已完成` |
+| T3 | 分页与 N+1：`PageResp` 统一订单/邀约/消息列表分页（page/size 上限），列表批量填充用户/档口；`findFriendship` 改点查；前端与脚本适配 | 分页集成测试（total/hasMore/边界）、`mvn test`、验收脚本通过 | `已完成` |
+| T4 | 调度分布式锁：引入 ShedLock + `shedlock` 表，覆盖超时下架/邀约过期/通知清理 | 集成测试验证锁被占用时不会重复执行；多实例语义说明 | `已完成` |
+| T5 | 生产与运维：Actuator health；生产构建强制 `VITE_API_BASE`（CI 注入）；Dockerfile/compose、Nginx HTTPS/wss 模板、MySQL 备份脚本与文档 | `npm run build:h5` 无 env 失败/有 env 成功；`docker compose config` 通过；文档/配置检查 | `已完成` |
+| T6 | 回归与台账：`mvn test`、前端 type-check/build、启动后端跑 acceptance/ws 脚本、prod 配置检查、更新 `state.md`/文档并提交推送确认 CI | 全量验证留证；CI 成功 | `进行中` |
+
+#### 变更记录
+
+- 2026-12-15：登记并开始执行。
 
 ## 3. 计划归档
 

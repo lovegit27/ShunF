@@ -31,16 +31,16 @@
 
 | 维度 | 当前值 | 证据 |
 | --- | --- | --- |
-| 仓库 | `E:/ShunFood`，分支 `main`，阶段 0+1 提交 `be3843b`、台账提交 `efcc80d` 已推送 `origin/main`；远端已设为公开，CI run #1/#2 均成功 | `git log --oneline -3`、`git push origin main`、Actions API |
-| 后端 | Spring Boot 3.2.5 / Java 17 目标 / MyBatis-Plus 3.5.7 / Flyway 9.22.3 / Bean Validation | `backend/pom.xml`、`backend/src/main/resources/application.yml` |
+| 仓库 | `E:/ShunFood`，分支 `main`，阶段 0+1 提交 `be3843b`、CI 台账提交 `a1a8ca5` 已推送；远端公开，CI run #1/#2 均成功；阶段 2 变更待提交 | `git log --oneline -5`、`git push origin main` |
+| 后端 | Spring Boot 3.2.5 / Java 17 目标 / MyBatis-Plus 3.5.7 / Flyway 9.22.3 / Bean Validation / Actuator / ShedLock 5.13 | `backend/pom.xml`、`backend/src/main/resources/application.yml` |
 | 后端构建产物 | `backend/target/` 本地存在，已被 `.gitignore` 排除、不再跟踪 | `git ls-files -ci --exclude-standard` |
-| 数据库 | MySQL 8，10 张表；Flyway 管理：`db/migration/V1__baseline.sql`（建表+种子）、`V2__constraints.sql`（昵称唯一、待回应邀约唯一生成列、索引、20 个外键）；旧手写 `schema.sql`/`migration-v2/v3.sql` 已删除 | `backend/src/main/resources/db/migration/`、`flyway_schema_history` 版本 2 |
-| 前端 | `shunlu-frontend/` 为唯一源码（uni-app Vue 3 + Vite + TS，7 个页面目录：login / register / index / order / post / message / profile）；原 `frontend/` 重复目录已删除 | `git ls-files frontend` 无输出、`shunlu-frontend/README.md` |
-| 前端构建 | `shunlu-frontend/dist` 存在（构建产物，已忽略）；`npm run build:h5` 可复现 | `npm run build:h5` |
-| 单元/集成测试 | `backend/src/test/java/com/shunlu/BackendIntegrationTest.java` 9 个集成测试（`shunlu_test` 库）；CI `.github/workflows/ci.yml` | `mvn test` → 9/9 |
-| 自动化验收 | `scripts/acceptance.sh`、`scripts/ws-acceptance.mjs`、`scripts/smoke-social.ps1`、`scripts/ui-check.ps1`；Maven Wrapper `backend/mvnw`、`mvnw.cmd` | `scripts/`、`backend/mvnw*` |
-| 验收基线 | 2026-12-15 实测：`mvn test` 9/9、业务断言 93/93、推送断言 21/21、H5 type-check/build 通过、既有库 Flyway 迁移成功、GitHub Actions CI #1/#2 成功 | 见 §3、§5 |
-| 工作区 | 阶段 0+1 与台账已提交推送（本次 CI 记录追加为最新 docs 提交）；`git ls-files -ci --exclude-standard` 无输出 | `git status --short`、`git log --oneline -3` |
+| 数据库 | MySQL 8，Flyway 版本 3：`V1` 建表+种子、`V2` 唯一约束/索引/20 外键、`V3` `users.token_version` + `login_attempts` + `shedlock` | `backend/src/main/resources/db/migration/`、`flyway_schema_history` 版本 3 |
+| 前端 | `shunlu-frontend/` 唯一源码；接入 WS ticket、登出吊销、列表分页适配、生产构建强制 `VITE_API_BASE`；原 `frontend/` 已删除 | `shunlu-frontend/src/`、`shunlu-frontend/vite.config.ts` |
+| 前端构建 | `npm run build:h5` 有 `VITE_API_BASE` 时通过；未设置时按预期失败 | `npm run build:h5` |
+| 单元/集成测试 | `BackendIntegrationTest` 13 个集成测试（`shunlu_test` 库）；CI `.github/workflows/ci.yml` | `mvn test` → 13/13 |
+| 自动化验收 | `scripts/acceptance.sh`、`scripts/ws-acceptance.mjs`、`scripts/smoke-social.ps1`、`scripts/ui-check.ps1`；`check-prod-env.sh`、`backup-mysql.sh`；Maven Wrapper | `scripts/`、`backend/mvnw*` |
+| 验收基线 | 2026-12-15 实测：`mvn test` 13/13、业务断言 93/93、推送断言 22/22、破冰冒烟 ALL PASSED、H5 type-check/build 通过、既有库 Flyway V3、compose config/生产配置检查通过；阶段 2 远程 CI 待推送确认 | 见 §3、§5 |
+| 工作区 | 阶段 2 变更未提交：后端认证/分页/调度/健康检查、前端适配、脚本、部署文件（Dockerfile/compose/nginx/env/backup）、文档/台账；`git ls-files -ci --exclude-standard` 无输出 | `git status --short` |
 | 文档 | `产品方案.md`、`项目实现说明.md`、`项目Skill使用说明.md`、`shunlu-frontend/README.md`、`state.md`、`plan.md`、`AGENTS.md` | 仓库根目录、`shunlu-frontend/` |
 | 项目内 Skills | 无（原 `.omp/skills/` 76 个文件已删除，仅保留使用说明文档） | `git ls-files .omp` 无输出 |
 
@@ -58,17 +58,19 @@
 
 | 检查 | 最近一次执行 | 结果 | 复跑前置条件 |
 | --- | --- | --- | --- |
-| `mvn test`（backend，本地 Maven 3.9.4 + JDK 21） | 2026-12-15 | 9/9 通过；空库 Flyway V1+V2 成功 | 本地 MySQL（自动创建 `shunlu_test`）或 `TEST_DB_URL` |
-| `mvnw.cmd -v`（backend） | 2026-12-15 | Apache Maven 3.9.9 | Windows 下用 `mvnw.cmd`（Git Bash 受 `HOME`/`JAVA_HOME` 环境变量影响） |
-| 既有库 Flyway 迁移（`shunlu`） | 2026-12-15 | baseline v1 → V2 applied；20 个外键存在 | 迁移前备份数据库 |
+| `mvn test`（backend） | 2026-12-15 | 13/13 通过；覆盖限流/登出吊销/WS ticket/分页/ShedLock/HTTP 状态/health | 本地 MySQL（自动创建 `shunlu_test`）或 `TEST_DB_URL` |
+| 既有库 Flyway 迁移（`shunlu`） | 2026-12-15 | V2 → V3（`token_version`、`login_attempts`、`shedlock`）成功 | 迁移前备份数据库 |
 | `bash scripts/acceptance.sh` | 2026-12-15 | 93 passed, 0 failed | 后端 `:8080`、MySQL `shunlu` |
-| `node scripts/ws-acceptance.mjs` | 2026-12-15 | 21 passed, 0 failed | 同上 |
+| `node scripts/ws-acceptance.mjs` | 2026-12-15 | 22 passed, 0 failed（ticket 握手 + access token 拒绝） | 同上 |
+| `powershell -NoProfile -File scripts/smoke-social.ps1` | 2026-12-15 | ALL PASSED（非 2xx 响应处理生效） | 同上 |
 | `npm run type-check`（shunlu-frontend） | 2026-12-15 | 通过 | `node_modules` 已安装 |
-| `npm run build:h5`（shunlu-frontend） | 2026-12-15 | `DONE Build complete.` | 同上 |
-| `npm ci --dry-run`（shunlu-frontend） | 2026-12-15 | 通过（lock 与 package.json 同步） | 无 |
-| GitHub Actions `.github/workflows/ci.yml` | 2026-12-15 | 成功：run #1 `49492737034`（`be3843b`）backend/frontend 均 success；run #2 `49492930944`（`efcc80d`）均 success | 公开仓库可直接查 Actions API |
-| prod profile CORS/WS/密钥 fail-fast | 2026-11-22（历史记录） | 通过 | 需 prod 环境变量 |
-| 登录页真机尺寸验收（Chrome 639×1015） | 2026-11-22（历史记录） | 通过：仅品牌+登录，无 tabBar；注册/登录/退出/401/守卫全链路 | 后端 `:8080`、H5 `:5173` |
+| `npm run build:h5`（shunlu-frontend） | 2026-12-15 | 无 `VITE_API_BASE` 退出码 1；注入后 `DONE Build complete.` | 环境变量 `VITE_API_BASE` |
+| `bash scripts/check-prod-env.sh` | 2026-12-15 | 合法配置通过（exit 0）；非法配置 7 项失败（exit 1） | 无 |
+| `docker compose config -q` | 2026-12-15 | 通过（镜像实际构建/启动 `[未验证]`，Docker daemon 未运行） | Docker daemon |
+| `curl /actuator/health` | 2026-12-15 | `{"status":"UP"}` HTTP 200 | 后端启动 |
+| GitHub Actions `.github/workflows/ci.yml` | 待推送 | `[未验证]` 阶段 2 提交尚未推送 | 推送后查询 Actions API |
+| `scripts/ui-check.ps1` | 2026-11-22（历史记录） | 通过（本轮未重跑） | 后端 `:8080`、H5 `:5173`、Chrome |
+| prod profile CORS/WS/密钥 fail-fast | 2026-11-22（历史记录） | 通过（prod yml 仅增管理/票据配置） | 需 prod 环境变量 |
 
 ## 4. 已知问题与待办
 
@@ -79,7 +81,8 @@
 | K-3 | 环境 | 验收脚本硬依赖本机 MySQL 与已启动后端；集成测试依赖 MySQL（测试库连接可配置） | 纯前端环境仍无法复跑验收脚本 | `已知` |
 | K-4 | 仓库 | 已重建历史并排除 `.idea/`、`backend/target/`、`scripts/screenshots/`；已绑定并推送至 `lovegit27/ShunF.git` | 无 | `已完成` |
 | K-5 | 文档 | `项目Skill使用说明.md` 自述“本轮未显式加载技能文件”，与实际执行方式需保持一致 | 说明性偏差 | `已知` |
-| K-6 | 工程 | 阶段 2 待办：登录限流、JWT 吊销/刷新、WS ticket、列表分页、N+1 查询、多实例调度锁、部署与监控 | 当前仍适合小范围试跑，未达生产运维要求 | `待开始` |
+| K-6 | 工程 | 阶段 2 认证安全、HTTP 语义、分页/N+1、ShedLock、健康检查、生产构建约束、部署/备份模板 | 已完成（13 集成测试 + 验收脚本通过） | `已完成` |
+| K-7 | 运维 | Docker 镜像实际构建/启动、`ui-check.ps1`、多实例 WebSocket 广播（需 Redis pub/sub 或粘性会话）未在本机验证/实现 | 当前按单实例后端部署；上线前需在预发环境验证镜像与证书 | `待开始` |
 
 ## 5. 执行日志
 

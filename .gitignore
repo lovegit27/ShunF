@@ -63,7 +63,8 @@ log/
 Thumbs.db
 
 # Docker
-.dockerignore
+deploy/certs/
+/backups/
 
 # 临时文件、压缩包
 *.tmp

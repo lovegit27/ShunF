@@ -31,22 +31,23 @@ export function request<T = any>(options: RequestOptions): Promise<T> {
       data: options.data,
       header,
       success: (res) => {
-        const body = res.data as ApiResult<T>
+        const body = res.data as ApiResult<T> | undefined
         if (body && body.code === 0) {
           resolve(body.data)
           return
         }
-        if (body && body.code === 401) {
+        if (res.statusCode === 401 || (body && body.code === 401)) {
           // 只清理「这次请求所用」的 token：登录竞态下迟到的 401 不能踢掉新 token
           if (userStore.token === tokenAtRequest) {
             userStore.clear()
             uni.reLaunch({ url: '/pages/login/login' })
           }
-          reject(new Error(body.msg || '未登录'))
+          reject(new Error((body && body.msg) || '未登录'))
           return
         }
-        uni.showToast({ title: (body && body.msg) || '请求失败', icon: 'none' })
-        reject(new Error((body && body.msg) || '请求失败'))
+        const msg = (body && body.msg) || ('请求失败（HTTP ' + res.statusCode + '）')
+        uni.showToast({ title: msg, icon: 'none' })
+        reject(new Error(msg))
       },
       fail: (err) => {
         uni.showToast({ title: '网络请求失败，检查后端是否启动', icon: 'none' })

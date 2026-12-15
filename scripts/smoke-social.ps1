@@ -18,8 +18,22 @@ function Call($method, $url, $body, $token) {
         $p['ContentType'] = 'application/json; charset=utf-8'
         $p['Body'] = [Text.Encoding]::UTF8.GetBytes(($body | ConvertTo-Json -Depth 8))
     }
-    $r = Invoke-WebRequest @p
-    $text = [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray())
+    try {
+        $r = Invoke-WebRequest @p
+        $text = [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray())
+    } catch {
+        $resp = $_.Exception.Response
+        if ($null -eq $resp) { throw }
+        if ($resp -is [System.Net.HttpWebResponse]) {
+            $reader = New-Object System.IO.StreamReader -ArgumentList $resp.GetResponseStream(), ([Text.Encoding]::UTF8)
+            $text = $reader.ReadToEnd()
+            $reader.Dispose()
+        } elseif ($null -ne $resp.Content) {
+            $text = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+        } else {
+            throw
+        }
+    }
     return $text | ConvertFrom-Json
 }
 
@@ -76,7 +90,7 @@ $friendsA = (Get2 '/api/friends/mine' $a.token).data
 Show '甲好友统计=1' ($friendsA.count -eq 1) ("count=" + $friendsA.count + " partner=" + $friendsA.friends[0].partnerName)
 
 $msgB = (Get2 '/api/messages/mine' $b.token).data
-Show '乙收到感谢=1' ($msgB.thanksReceived.Count -eq 1) ("thanksReceived=" + $msgB.thanksReceived.Count)
+Show '乙收到感谢=1' ($msgB.thanksReceived.items.Count -eq 1) ("thanksReceived=" + $msgB.thanksReceived.items.Count)
 
 # ---------- 第 2 组：邀约 → 接受 → 好友 ----------
 Write-Output '--- 第 2 组：邀约 → 接受 → 好友 ---'

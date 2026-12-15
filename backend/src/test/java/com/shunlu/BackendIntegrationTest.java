@@ -3,12 +3,18 @@ package com.shunlu;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shunlu.common.BizException;
+import com.shunlu.common.TokenService;
+import com.shunlu.config.WebSocketHandshakeInterceptor;
 import com.shunlu.dto.InviteReq;
+import com.shunlu.dto.MessagesResp;
+import com.shunlu.dto.PageResp;
 import com.shunlu.dto.PostOrderReq;
 import com.shunlu.dto.RegisterReq;
 import com.shunlu.dto.ThanksReq;
+import com.shunlu.entity.Invite;
 import com.shunlu.entity.Order;
 import com.shunlu.entity.User;
+import com.shunlu.mapper.UserMapper;
 import com.shunlu.service.AuthService;
 import com.shunlu.service.OrderService;
 import com.shunlu.service.SocialService;
@@ -18,15 +24,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.math.BigDecimal;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -35,11 +46,13 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 @SpringBootTest
@@ -61,11 +74,15 @@ class BackendIntegrationTest {
     private OrderService orderService;
     @Autowired
     private SocialService socialService;
+    @Autowired
+    private TokenService tokenService;
+    @Autowired
+    private UserMapper userMapper;
 
     @BeforeEach
     void cleanDatabase() {
-        for (String table : List.of("thanks", "reports", "blocks", "no_shows", "friendships",
-                "invites", "notifications", "orders", "users")) {
+        for (String table : List.of("login_attempts", "shedlock", "thanks", "reports", "blocks",
+                "no_shows", "friendships", "invites", "notifications", "orders", "users")) {
             jdbc.update("DELETE FROM " + table);
         }
     }
@@ -74,9 +91,10 @@ class BackendIntegrationTest {
 
     @Test
     void invalidInputsReturn400InsteadOf500() throws Exception {
-        JsonNode shortPw = postJson("/api/auth/register", null,
+        MvcResult shortResult = postResult("/api/auth/register", null,
                 "{\"nickname\":\"短密码\",\"password\":\"1234\",\"gender\":\"男\",\"building\":\"3栋\",\"room\":\"512\"}");
-        assertEquals(400, shortPw.get("code").asInt());
+        assertEquals(400, shortResult.getResponse().getStatus());
+        assertEquals(400, readJson(shortResult).get("code").asInt());
 
         JsonNode longPw = postJson("/api/auth/register", null,
                 "{\"nickname\":\"长密码\",\"password\":\"" + "x".repeat(73)
@@ -87,6 +105,11 @@ class BackendIntegrationTest {
                 "{\"nickname\":\"校验用户\",\"password\":\"" + PASSWORD
                         + "\",\"gender\":\"男\",\"building\":\"3栋\",\"room\":\"512\"}");
         assertEquals(0, registered.get("code").asInt());
+        MvcResult duplicate = postResult("/api/auth/register", null,
+                "{\"nickname\":\"校验用户\",\"password\":\"" + PASSWORD
+                        + "\",\"gender\":\"男\",\"building\":\"3栋\",\"room\":\"512\"}");
+        assertEquals(409, duplicate.getResponse().getStatus());
+        assertEquals(409, readJson(duplicate).get("code").asInt());
         String token = registered.get("data").get("token").asText();
         long uid = registered.get("data").get("user").get("id").asLong();
 
@@ -324,6 +347,187 @@ class BackendIntegrationTest {
                 "SELECT status FROM orders WHERE id = ?", String.class, taken.getId()));
     }
 
+    // ---------- 阶段 2：认证安全 / 分页 / 调度锁 / 健康检查 ----------
+
+    @Test
+    void loginLockoutLogoutRevocationAndWsTicketIsolation() throws Exception {
+        JsonNode registered = postJson("/api/auth/register", null,
+                "{\"nickname\":\"限流用户\",\"password\":\"" + PASSWORD
+                        + "\",\"gender\":\"男\",\"building\":\"3栋\",\"room\":\"512\"}");
+        assertEquals(0, registered.get("code").asInt());
+
+        // 4 次失败后成功登录应清零计数
+        for (int i = 0; i < 4; i++) {
+            JsonNode wrong = postJson("/api/auth/login", null,
+                    "{\"nickname\":\"限流用户\",\"password\":\"wrong-pass\"}");
+            assertEquals(401, wrong.get("code").asInt());
+        }
+        JsonNode ok = postJson("/api/auth/login", null,
+                "{\"nickname\":\"限流用户\",\"password\":\"" + PASSWORD + "\"}");
+        assertEquals(0, ok.get("code").asInt());
+
+        // 连续 5 次失败后锁定，正确密码也返回 429
+        for (int i = 0; i < 5; i++) {
+            JsonNode wrong = postJson("/api/auth/login", null,
+                    "{\"nickname\":\"限流用户\",\"password\":\"wrong-pass\"}");
+            assertEquals(401, wrong.get("code").asInt());
+        }
+        MvcResult locked = postResult("/api/auth/login", null,
+                "{\"nickname\":\"限流用户\",\"password\":\"" + PASSWORD + "\"}");
+        assertEquals(429, locked.getResponse().getStatus());
+        assertEquals(429, readJson(locked).get("code").asInt());
+
+        // 独立用户验证登出吊销与 WS ticket
+        JsonNode reg2 = postJson("/api/auth/register", null,
+                "{\"nickname\":\"登出用户\",\"password\":\"" + PASSWORD
+                        + "\",\"gender\":\"男\",\"building\":\"3栋\",\"room\":\"608\"}");
+        String token = reg2.get("data").get("token").asText();
+        long uid = reg2.get("data").get("user").get("id").asLong();
+
+        MvcResult meBefore = mockMvc.perform(get("/api/auth/me")
+                .header("Authorization", "Bearer " + token)).andReturn();
+        assertEquals(200, meBefore.getResponse().getStatus());
+        assertEquals(0, readJson(meBefore).get("code").asInt());
+
+        JsonNode ticketResp = postJson("/api/auth/ws-ticket", token, null);
+        assertEquals(0, ticketResp.get("code").asInt());
+        String ticket = ticketResp.get("data").get("ticket").asText();
+
+        TokenService.TokenClaims wsClaims = tokenService.parseWsTicket(ticket);
+        assertNotNull(wsClaims);
+        assertEquals(uid, wsClaims.userId());
+        assertNull(tokenService.parseAccess(ticket));
+        assertNull(tokenService.parseWsTicket(token));
+
+        WebSocketHandshakeInterceptor interceptor = new WebSocketHandshakeInterceptor(tokenService, userMapper);
+        MockHttpServletRequest wsReq = new MockHttpServletRequest("GET", "/ws");
+        wsReq.setQueryString("ticket=" + URLEncoder.encode(ticket, StandardCharsets.UTF_8));
+        Map<String, Object> attrs = new HashMap<>();
+        assertTrue(interceptor.beforeHandshake(new ServletServerHttpRequest(wsReq), null, null, attrs));
+        assertEquals(uid, attrs.get("uid"));
+
+        MockHttpServletRequest wsReqWithAccess = new MockHttpServletRequest("GET", "/ws");
+        wsReqWithAccess.setQueryString("ticket=" + token);
+        assertFalse(interceptor.beforeHandshake(new ServletServerHttpRequest(wsReqWithAccess), null, null, new HashMap<>()));
+
+        assertEquals(0, postJson("/api/auth/logout", token, null).get("code").asInt());
+        MvcResult meAfter = mockMvc.perform(get("/api/auth/me")
+                .header("Authorization", "Bearer " + token)).andReturn();
+        assertEquals(401, meAfter.getResponse().getStatus());
+        assertEquals(401, readJson(meAfter).get("code").asInt());
+
+        // 旧 WS ticket（版本号已过期）也不能再握手
+        assertFalse(interceptor.beforeHandshake(new ServletServerHttpRequest(wsReq), null, null, new HashMap<>()));
+
+        String newToken = loginToken("登出用户");
+        assertEquals(0, getJson("/api/auth/me", newToken).get("code").asInt());
+    }
+
+    @Test
+    void paginatedListsAndBatchFillWork() throws Exception {
+        User buyer = register("分页买家", "男", "3栋", "512");
+        User viewer = register("分页看客", "男", "3栋", "600");
+        for (int i = 0; i < 3; i++) {
+            createOrder(buyer.getId(), 1L, "分页单" + i);
+        }
+
+        PageResp<Order> page1 = orderService.nearby(viewer.getId(), false, 1, 2);
+        assertEquals(3, page1.getTotal());
+        assertEquals(2, page1.getItems().size());
+        assertEquals(1, page1.getPage());
+        assertEquals(2, page1.getSize());
+        assertTrue(page1.isHasMore());
+        assertTrue(page1.getItems().stream()
+                .allMatch(o -> o.getBuyerName() != null && o.getStallName() != null));
+
+        PageResp<Order> page2 = orderService.nearby(viewer.getId(), false, 2, 2);
+        assertEquals(1, page2.getItems().size());
+        assertFalse(page2.isHasMore());
+        PageResp<Order> page3 = orderService.nearby(viewer.getId(), false, 3, 2);
+        assertEquals(0, page3.getItems().size());
+        assertFalse(page3.isHasMore());
+
+        PageResp<Order> clamped = orderService.nearby(viewer.getId(), false, 0, 999);
+        assertEquals(1, clamped.getPage());
+        assertEquals(50, clamped.getSize());
+
+        PageResp<Order> mine = orderService.mine(buyer.getId(), 1, 2);
+        assertEquals(3, mine.getTotal());
+        assertEquals(2, mine.getItems().size());
+        assertTrue(mine.isHasMore());
+
+        User runner1 = register("分页骑手1", "男", "3栋", "601");
+        User runner2 = register("分页骑手2", "男", "3栋", "602");
+        Order o1 = completeOrder(buyer, runner1, 1L);
+        Order o2 = completeOrder(buyer, runner2, 2L);
+        ThanksReq thanks = new ThanksReq();
+        thanks.setType("感谢");
+        socialService.sendThanks(runner1.getId(), o1.getId(), thanks);
+        socialService.sendThanks(runner2.getId(), o2.getId(), thanks);
+
+        MessagesResp msg1 = socialService.messages(buyer.getId(), 1, 1);
+        assertEquals(2, msg1.getThanksReceived().getTotal());
+        assertEquals(1, msg1.getThanksReceived().getItems().size());
+        assertTrue(msg1.getThanksReceived().isHasMore());
+        assertNotNull(msg1.getThanksReceived().getItems().get(0).getFromName());
+        MessagesResp msg2 = socialService.messages(buyer.getId(), 2, 1);
+        assertEquals(1, msg2.getThanksReceived().getItems().size());
+        assertFalse(msg2.getThanksReceived().isHasMore());
+
+        InviteReq invReq = new InviteReq();
+        invReq.setOrderId(o1.getId());
+        invReq.setType("开黑");
+        socialService.sendInvite(buyer.getId(), invReq);
+        @SuppressWarnings("unchecked")
+        PageResp<Invite> sent = (PageResp<Invite>) socialService
+                .invitesMine(buyer.getId(), 1, 1).get("sent");
+        assertEquals(1, sent.getTotal());
+        assertEquals(1, sent.getItems().size());
+        assertNotNull(sent.getItems().get(0).getToName());
+
+        // HTTP 接口返回统一分页结构
+        String viewerToken = loginToken("分页看客");
+        JsonNode nearbyJson = getJson("/api/orders/nearby?expand=false&page=1&size=2", viewerToken);
+        assertEquals(0, nearbyJson.get("code").asInt());
+        assertEquals(3, nearbyJson.get("data").get("total").asInt());
+        assertEquals(2, nearbyJson.get("data").get("items").size());
+        assertEquals(true, nearbyJson.get("data").get("hasMore").asBoolean());
+    }
+
+    @Test
+    void shedLockPreventsDuplicateScheduledSweep() {
+        User buyer = register("锁买家", "男", "3栋", "512");
+        User runner = register("锁骑手", "男", "3栋", "608");
+        Order order = completeOrder(buyer, runner, 1L);
+        InviteReq invReq = new InviteReq();
+        invReq.setOrderId(order.getId());
+        invReq.setType("自习");
+        Invite invite = socialService.sendInvite(buyer.getId(), invReq);
+        jdbc.update("UPDATE invites SET created_at = NOW() - INTERVAL 8 DAY WHERE id = ?", invite.getId());
+
+        // 模拟另一个实例已持有 sweepInvites 锁（ShedLock 的 MySQL 方言使用 UTC_TIMESTAMP(3)）
+        jdbc.update("INSERT INTO shedlock(name, lock_until, locked_at, locked_by) "
+                + "VALUES ('sweepInvites', TIMESTAMPADD(SECOND, 60, UTC_TIMESTAMP(3)), "
+                + "UTC_TIMESTAMP(3), 'other-instance')");
+        socialService.sweepInvites();
+        assertEquals("待回应", jdbc.queryForObject(
+                "SELECT status FROM invites WHERE id = ?", String.class, invite.getId()));
+
+        // 锁过期（保留行，ShedLock 的锁表行不会被删除，解锁只是把 lock_until 置为过去）
+        jdbc.update("UPDATE shedlock SET lock_until = TIMESTAMPADD(SECOND, -1, UTC_TIMESTAMP(3)) "
+                + "WHERE name = 'sweepInvites'");
+        socialService.sweepInvites();
+        assertEquals("已过期", jdbc.queryForObject(
+                "SELECT status FROM invites WHERE id = ?", String.class, invite.getId()));
+    }
+
+    @Test
+    void actuatorHealthIsPublic() throws Exception {
+        MvcResult result = mockMvc.perform(get("/actuator/health")).andReturn();
+        assertEquals(200, result.getResponse().getStatus());
+        assertEquals("UP", readJson(result).get("status").asText());
+    }
+
     // ---------- 工具 ----------
 
     private User register(String nickname, String gender, String building, String room) {
@@ -357,13 +561,38 @@ class BackendIntegrationTest {
         return orderService.confirm(buyer.getId(), order.getId(), new BigDecimal("18.00"));
     }
 
-    private JsonNode postJson(String url, String token, String body) throws Exception {
-        var builder = post(url).contentType(MediaType.APPLICATION_JSON).content(body);
+    private MvcResult postResult(String url, String token, String body) throws Exception {
+        var builder = post(url);
+        if (body != null) {
+            builder.contentType(MediaType.APPLICATION_JSON).content(body);
+        }
         if (token != null) {
             builder.header("Authorization", "Bearer " + token);
         }
-        MvcResult result = mockMvc.perform(builder).andReturn();
+        return mockMvc.perform(builder).andReturn();
+    }
+
+    private JsonNode postJson(String url, String token, String body) throws Exception {
+        return readJson(postResult(url, token, body));
+    }
+
+    private JsonNode getJson(String url, String token) throws Exception {
+        var builder = get(url);
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
+        return readJson(mockMvc.perform(builder).andReturn());
+    }
+
+    private JsonNode readJson(MvcResult result) throws Exception {
         return objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    private String loginToken(String nickname) throws Exception {
+        JsonNode resp = postJson("/api/auth/login", null,
+                "{\"nickname\":\"" + nickname + "\",\"password\":\"" + PASSWORD + "\"}");
+        assertEquals(0, resp.get("code").asInt());
+        return resp.get("data").get("token").asText();
     }
 
     private List<Object> runPair(Callable<?> a, Callable<?> b) throws Exception {

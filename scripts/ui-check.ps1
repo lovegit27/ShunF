@@ -14,8 +14,23 @@ function Call($method, $url, $body, $token) {
         $p['ContentType'] = 'application/json; charset=utf-8'
         $p['Body'] = [Text.Encoding]::UTF8.GetBytes(($body | ConvertTo-Json -Depth 8))
     }
-    $r = Invoke-WebRequest @p
-    return ([Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) | ConvertFrom-Json)
+    try {
+        $r = Invoke-WebRequest @p
+        $text = [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray())
+    } catch {
+        $resp = $_.Exception.Response
+        if ($null -eq $resp) { throw }
+        if ($resp -is [System.Net.HttpWebResponse]) {
+            $reader = New-Object System.IO.StreamReader -ArgumentList $resp.GetResponseStream(), ([Text.Encoding]::UTF8)
+            $text = $reader.ReadToEnd()
+            $reader.Dispose()
+        } elseif ($null -ne $resp.Content) {
+            $text = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+        } else {
+            throw
+        }
+    }
+    return ($text | ConvertFrom-Json)
 }
 function Post($url, $body, $token) { return Call 'POST' $url $body $token }
 

@@ -1,6 +1,7 @@
 package com.shunlu.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shunlu.common.BizException;
 import com.shunlu.common.PasswordUtil;
@@ -24,11 +25,14 @@ public class AuthService {
     private final UserMapper userMapper;
     private final ObjectMapper objectMapper;
     private final TokenService tokenService;
+    private final LoginGuard loginGuard;
 
-    public AuthService(UserMapper userMapper, ObjectMapper objectMapper, TokenService tokenService) {
+    public AuthService(UserMapper userMapper, ObjectMapper objectMapper,
+                       TokenService tokenService, LoginGuard loginGuard) {
         this.userMapper = userMapper;
         this.objectMapper = objectMapper;
         this.tokenService = tokenService;
+        this.loginGuard = loginGuard;
     }
 
     @Transactional
@@ -89,30 +93,54 @@ public class AuthService {
         u.setBio(req.getBio());
         u.setTags(writeTags(req.getTags()));
         u.setTagVisibility(req.getTagVisibility() == null ? "after" : req.getTagVisibility());
+        u.setTokenVersion(0);
         u.setCreatedAt(LocalDateTime.now());
         try {
             userMapper.insert(u);
         } catch (DuplicateKeyException e) {
             throw new BizException(409, "昵称已被占用");
         }
-        return new AuthResp(tokenService.create(u.getId()), u);
+        return new AuthResp(tokenService.create(u.getId(), 0), u);
     }
 
     public AuthResp login(LoginReq req) {
         if (req.getNickname() == null || req.getPassword() == null) {
             throw new BizException(400, "昵称和密码不能为空");
         }
+        String nickname = req.getNickname().trim();
+        loginGuard.checkAllowed(nickname);
         User u = userMapper.selectOne(
-                new LambdaQueryWrapper<User>().eq(User::getNickname, req.getNickname().trim()));
+                new LambdaQueryWrapper<User>().eq(User::getNickname, nickname));
         if (u == null || !PasswordUtil.matches(req.getPassword(), u.getPassword())) {
+            loginGuard.recordFailure(nickname);
             throw new BizException(401, "昵称或密码错误");
         }
+        loginGuard.clear(nickname);
         // 历史 SHA-256 哈希在成功登录后无感升级为 BCrypt
         if (PasswordUtil.isLegacy(u.getPassword())) {
             u.setPassword(PasswordUtil.encode(req.getPassword()));
             userMapper.updateById(u);
         }
-        return new AuthResp(tokenService.create(u.getId()), u);
+        return new AuthResp(tokenService.create(u.getId(), versionOf(u)), u);
+    }
+
+    /** 登出：递增 token_version，使已签发 access token 与 WS ticket 立即失效 */
+    public void logout(Long uid) {
+        int rows = userMapper.update(null, new LambdaUpdateWrapper<User>()
+                .eq(User::getId, uid)
+                .setSql("token_version = token_version + 1"));
+        if (rows != 1) {
+            throw new BizException(401, "用户不存在");
+        }
+    }
+
+    /** 签发 WebSocket 短期 ticket（默认 60 秒） */
+    public String createWsTicket(Long uid) {
+        User u = userMapper.selectById(uid);
+        if (u == null) {
+            throw new BizException(401, "用户不存在");
+        }
+        return tokenService.createWsTicket(uid, versionOf(u));
     }
 
     public User me(Long uid) {
@@ -121,6 +149,10 @@ public class AuthService {
             throw new BizException(404, "用户不存在");
         }
         return u;
+    }
+
+    private int versionOf(User u) {
+        return u.getTokenVersion() == null ? 0 : u.getTokenVersion();
     }
 
     private String writeTags(List<String> tags) {

@@ -8,6 +8,7 @@ import com.shunlu.dto.FriendsResp;
 import com.shunlu.dto.InviteReq;
 import com.shunlu.dto.MessagesResp;
 import com.shunlu.dto.OrderSocialResp;
+import com.shunlu.dto.PageResp;
 import com.shunlu.dto.ThanksReq;
 import com.shunlu.entity.Friendship;
 import com.shunlu.entity.Invite;
@@ -21,6 +22,7 @@ import com.shunlu.mapper.OrderMapper;
 import com.shunlu.mapper.StallMapper;
 import com.shunlu.mapper.ThanksMapper;
 import com.shunlu.mapper.UserMapper;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -171,11 +173,7 @@ public class SocialService {
         List<Thanks> thanks = thanksMapper.selectList(new LambdaQueryWrapper<Thanks>()
                 .eq(Thanks::getOrderId, orderId)
                 .orderByAsc(Thanks::getCreatedAt));
-        List<Thanks> filled = new ArrayList<>();
-        for (Thanks t : thanks) {
-            filled.add(fillThanks(t));
-        }
-        r.setThanks(filled);
+        r.setThanks(fillThanksList(thanks));
         long mine = thanksMapper.selectCount(new LambdaQueryWrapper<Thanks>()
                 .eq(Thanks::getOrderId, orderId)
                 .eq(Thanks::getFromId, uid));
@@ -305,6 +303,7 @@ public class SocialService {
     /** 每分钟把超过 7 天未回应的邀约标记为已过期，并通知双方 */
     @Transactional
     @Scheduled(fixedDelay = 60_000)
+    @SchedulerLock(name = "sweepInvites", lockAtMostFor = "PT55S")
     public void sweepInvites() {
         expireStaleInvites();
     }
@@ -350,15 +349,28 @@ public class SocialService {
     }
 
     @Transactional
-    public Map<String, Object> invitesMine(Long uid) {
+    public Map<String, Object> invitesMine(Long uid, int page, int size) {
         expireStaleInvites();
+        int p = Math.max(1, page);
+        int s = Math.max(1, Math.min(50, size));
+        int offset = (p - 1) * s;
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("received", fillInvites(inviteMapper.selectList(new LambdaQueryWrapper<Invite>()
+
+        long receivedTotal = inviteMapper.selectCount(new LambdaQueryWrapper<Invite>()
+                .eq(Invite::getToId, uid));
+        List<Invite> received = inviteMapper.selectList(new LambdaQueryWrapper<Invite>()
                 .eq(Invite::getToId, uid)
-                .orderByDesc(Invite::getCreatedAt))));
-        out.put("sent", fillInvites(inviteMapper.selectList(new LambdaQueryWrapper<Invite>()
+                .orderByDesc(Invite::getCreatedAt).orderByDesc(Invite::getId)
+                .last("LIMIT " + s + " OFFSET " + offset));
+        out.put("received", PageResp.of(fillInvites(received), receivedTotal, p, s));
+
+        long sentTotal = inviteMapper.selectCount(new LambdaQueryWrapper<Invite>()
+                .eq(Invite::getFromId, uid));
+        List<Invite> sent = inviteMapper.selectList(new LambdaQueryWrapper<Invite>()
                 .eq(Invite::getFromId, uid)
-                .orderByDesc(Invite::getCreatedAt))));
+                .orderByDesc(Invite::getCreatedAt).orderByDesc(Invite::getId)
+                .last("LIMIT " + s + " OFFSET " + offset));
+        out.put("sent", PageResp.of(fillInvites(sent), sentTotal, p, s));
         return out;
     }
 
@@ -366,43 +378,66 @@ public class SocialService {
 
     public FriendsResp friends(Long uid) {
         List<Friendship> list = friendsOf(uid);
-        List<Friendship> filled = new ArrayList<>();
+        Set<Long> partnerIds = new LinkedHashSet<>();
         for (Friendship f : list) {
-            filled.add(fillFriendship(f, uid));
+            partnerIds.add(f.getUserA().equals(uid) ? f.getUserB() : f.getUserA());
+        }
+        Map<Long, User> users = batchUsers(partnerIds);
+        for (Friendship f : list) {
+            Long partnerId = f.getUserA().equals(uid) ? f.getUserB() : f.getUserA();
+            User partner = users.get(partnerId);
+            f.setPartnerId(partnerId);
+            f.setPartnerName(partner == null ? "" : partner.getNickname());
         }
         FriendsResp resp = new FriendsResp();
-        resp.setCount(filled.size());
-        resp.setFriends(filled);
+        resp.setCount(list.size());
+        resp.setFriends(list);
         return resp;
     }
 
     @Transactional
-    public MessagesResp messages(Long uid) {
+    public MessagesResp messages(Long uid, int page, int size) {
         expireStaleInvites();
+        int p = Math.max(1, page);
+        int s = Math.max(1, Math.min(50, size));
+        int offset = (p - 1) * s;
         MessagesResp resp = new MessagesResp();
-        resp.setInvitesReceived(fillInvites(inviteMapper.selectList(new LambdaQueryWrapper<Invite>()
-                .eq(Invite::getToId, uid)
-                .orderByDesc(Invite::getCreatedAt))));
-        resp.setInvitesSent(fillInvites(inviteMapper.selectList(new LambdaQueryWrapper<Invite>()
-                .eq(Invite::getFromId, uid)
-                .orderByDesc(Invite::getCreatedAt))));
 
+        long receivedTotal = inviteMapper.selectCount(new LambdaQueryWrapper<Invite>()
+                .eq(Invite::getToId, uid));
+        List<Invite> received = inviteMapper.selectList(new LambdaQueryWrapper<Invite>()
+                .eq(Invite::getToId, uid)
+                .orderByDesc(Invite::getCreatedAt).orderByDesc(Invite::getId)
+                .last("LIMIT " + s + " OFFSET " + offset));
+        resp.setInvitesReceived(PageResp.of(fillInvites(received), receivedTotal, p, s));
+
+        long sentTotal = inviteMapper.selectCount(new LambdaQueryWrapper<Invite>()
+                .eq(Invite::getFromId, uid));
+        List<Invite> sent = inviteMapper.selectList(new LambdaQueryWrapper<Invite>()
+                .eq(Invite::getFromId, uid)
+                .orderByDesc(Invite::getCreatedAt).orderByDesc(Invite::getId)
+                .last("LIMIT " + s + " OFFSET " + offset));
+        resp.setInvitesSent(PageResp.of(fillInvites(sent), sentTotal, p, s));
+
+        long thanksTotal = thanksMapper.selectCount(new LambdaQueryWrapper<Thanks>()
+                .eq(Thanks::getToId, uid));
         List<Thanks> thanks = thanksMapper.selectList(new LambdaQueryWrapper<Thanks>()
                 .eq(Thanks::getToId, uid)
-                .orderByDesc(Thanks::getCreatedAt)
-                .last("limit 50"));
-        List<Thanks> filled = new ArrayList<>();
-        for (Thanks t : thanks) {
-            filled.add(fillThanks(t));
-        }
-        resp.setThanksReceived(filled);
+                .orderByDesc(Thanks::getCreatedAt).orderByDesc(Thanks::getId)
+                .last("LIMIT " + s + " OFFSET " + offset));
+        resp.setThanksReceived(PageResp.of(fillThanksList(thanks), thanksTotal, p, s));
 
         long pending = inviteMapper.selectCount(new LambdaQueryWrapper<Invite>()
                 .eq(Invite::getToId, uid)
                 .eq(Invite::getStatus, STATUS_PENDING));
         resp.setPendingCount((int) pending);
-        resp.setFriendCount(friendsOf(uid).size());
+        resp.setFriendCount((int) friendsCount(uid));
         return resp;
+    }
+
+    private long friendsCount(Long uid) {
+        return friendshipMapper.selectCount(new LambdaQueryWrapper<Friendship>()
+                .and(w -> w.eq(Friendship::getUserA, uid).or().eq(Friendship::getUserB, uid)));
     }
 
     // ==================== 资料 / 可见性 ====================
@@ -520,13 +555,14 @@ public class SocialService {
     }
 
     private Friendship findFriendship(Long a, Long b) {
-        for (Friendship f : friendsOf(a)) {
-            Long other = f.getUserA().equals(a) ? f.getUserB() : f.getUserA();
-            if (other.equals(b)) {
-                return f;
-            }
+        if (a == null || b == null) {
+            return null;
         }
-        return null;
+        long low = Math.min(a, b);
+        long high = Math.max(a, b);
+        return friendshipMapper.selectOne(new LambdaQueryWrapper<Friendship>()
+                .eq(Friendship::getUserA, low)
+                .eq(Friendship::getUserB, high));
     }
 
     /** 建立好友关系；已存在则直接返回，保证幂等 */
@@ -568,19 +604,100 @@ public class SocialService {
         if (t == null) {
             return null;
         }
-        User from = t.getFromId() == null ? null : userMapper.selectById(t.getFromId());
-        User to = t.getToId() == null ? null : userMapper.selectById(t.getToId());
-        t.setFromName(from == null ? "" : from.getNickname());
-        t.setToName(to == null ? "" : to.getNickname());
-        return t;
+        return fillThanksList(new ArrayList<>(List.of(t))).get(0);
+    }
+
+    private List<Thanks> fillThanksList(List<Thanks> list) {
+        if (list == null || list.isEmpty()) {
+            return list == null ? new ArrayList<>() : list;
+        }
+        Set<Long> userIds = new LinkedHashSet<>();
+        for (Thanks t : list) {
+            if (t.getFromId() != null) {
+                userIds.add(t.getFromId());
+            }
+            if (t.getToId() != null) {
+                userIds.add(t.getToId());
+            }
+        }
+        Map<Long, User> users = batchUsers(userIds);
+        for (Thanks t : list) {
+            User from = users.get(t.getFromId());
+            User to = users.get(t.getToId());
+            t.setFromName(from == null ? "" : from.getNickname());
+            t.setToName(to == null ? "" : to.getNickname());
+        }
+        return list;
     }
 
     private List<Invite> fillInvites(List<Invite> list) {
-        List<Invite> out = new ArrayList<>();
-        for (Invite i : list) {
-            out.add(fillInvite(i));
+        if (list == null || list.isEmpty()) {
+            return list == null ? new ArrayList<>() : list;
         }
-        return out;
+        Set<Long> userIds = new LinkedHashSet<>();
+        Set<Long> orderIds = new LinkedHashSet<>();
+        for (Invite i : list) {
+            if (i.getFromId() != null) {
+                userIds.add(i.getFromId());
+            }
+            if (i.getToId() != null) {
+                userIds.add(i.getToId());
+            }
+            if (i.getOrderId() != null) {
+                orderIds.add(i.getOrderId());
+            }
+        }
+        Map<Long, User> users = batchUsers(userIds);
+        Map<Long, Order> orders = new LinkedHashMap<>();
+        if (!orderIds.isEmpty()) {
+            for (Order o : orderMapper.selectBatchIds(orderIds)) {
+                orders.put(o.getId(), o);
+            }
+        }
+        Set<Long> stallIds = new LinkedHashSet<>();
+        for (Order o : orders.values()) {
+            if (o.getStallId() != null) {
+                stallIds.add(o.getStallId());
+            }
+        }
+        Map<Long, Stall> stalls = batchStalls(stallIds);
+        for (Invite i : list) {
+            User from = users.get(i.getFromId());
+            User to = users.get(i.getToId());
+            i.setFromName(from == null ? "" : from.getNickname());
+            i.setToName(to == null ? "" : to.getNickname());
+            Order o = i.getOrderId() == null ? null : orders.get(i.getOrderId());
+            if (o != null && o.getStallId() != null) {
+                Stall s = stalls.get(o.getStallId());
+                if (s != null) {
+                    i.setStallName(s.getName());
+                    i.setCanteen(s.getCanteen());
+                }
+            }
+        }
+        return list;
+    }
+
+    private Map<Long, User> batchUsers(Set<Long> ids) {
+        Map<Long, User> users = new LinkedHashMap<>();
+        if (ids == null || ids.isEmpty()) {
+            return users;
+        }
+        for (User u : userMapper.selectBatchIds(ids)) {
+            users.put(u.getId(), u);
+        }
+        return users;
+    }
+
+    private Map<Long, Stall> batchStalls(Set<Long> ids) {
+        Map<Long, Stall> stalls = new LinkedHashMap<>();
+        if (ids == null || ids.isEmpty()) {
+            return stalls;
+        }
+        for (Stall s : stallMapper.selectBatchIds(ids)) {
+            stalls.put(s.getId(), s);
+        }
+        return stalls;
     }
 
     private Invite fillInvite(Invite i) {
@@ -602,14 +719,6 @@ public class SocialService {
             }
         }
         return i;
-    }
-
-    private Friendship fillFriendship(Friendship f, Long uid) {
-        Long partnerId = f.getUserA().equals(uid) ? f.getUserB() : f.getUserA();
-        User p = userMapper.selectById(partnerId);
-        f.setPartnerId(partnerId);
-        f.setPartnerName(p == null ? "" : p.getNickname());
-        return f;
     }
 
     /** 用户表里的 tags 是 JSON 数组字符串 */

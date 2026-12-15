@@ -38,5 +38,9 @@ public class User {
     /** always / after / never */
     private String tagVisibility;
 
+    /** JWT 版本号：服务端失效（登出递增）；不对外暴露 */
+    @JsonIgnore
+    private Integer tokenVersion;
+
     private LocalDateTime createdAt;
 }

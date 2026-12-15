@@ -15,3 +15,7 @@ mybatis-plus:
 logging:
   level:
     com.shunlu: warn
+
+shunlu:
+  scheduling:
+    enabled: false

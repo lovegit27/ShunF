@@ -23,7 +23,7 @@ npm run dev:h5
 
 - H5 本地开发：默认即可；
 - 真机 / 手机调试：`VITE_API_BASE=http://192.168.1.10:8080 npm run dev:h5`；
-- 生产构建：`VITE_API_BASE=https://api.example.com npm run build:h5`（或复制 `.env.production.example` 为 `.env.production`）。WebSocket 地址由它自动推导为 `ws://` / `wss://`。
+- 生产构建：`VITE_API_BASE=https://api.example.com npm run build:h5`（或复制 `.env.production.example` 为 `.env.production`）。**生产构建必须提供 `VITE_API_BASE`，否则构建失败**。WebSocket 地址由它自动推导为 `ws://` / `wss://`，连接前会自动调用 `/api/auth/ws-ticket` 获取短期 ticket。
 
 ## 检查与构建
 
