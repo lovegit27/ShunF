@@ -12,6 +12,7 @@ import com.shunlu.mapper.StallMapper;
 import com.shunlu.mapper.UserMapper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -43,6 +44,7 @@ public class OrderService {
     }
 
     /** 发单 */
+    @Transactional
     public Order create(Long uid, PostOrderReq req) {
         User user = userMapper.selectById(uid);
         if (user == null) {
@@ -51,11 +53,33 @@ public class OrderService {
         if (req.getStallId() == null) {
             throw new BizException(400, "请选择档口");
         }
+        Stall stall = stallMapper.selectById(req.getStallId());
+        if (stall == null) {
+            throw new BizException(400, "档口不存在");
+        }
         if (req.getItems() == null || req.getItems().trim().isEmpty()) {
             throw new BizException(400, "请填写菜品");
         }
+        if (req.getItems().trim().length() > 255) {
+            throw new BizException(400, "菜品最多 255 个字");
+        }
         if (req.getEstPrice() == null) {
             throw new BizException(400, "请填写预估饭钱");
+        }
+        if (req.getEstPrice().signum() < 0) {
+            throw new BizException(400, "预估饭钱不能为负数");
+        }
+        BigDecimal tip = req.getTip() == null ? BigDecimal.ZERO : req.getTip();
+        if (tip.signum() < 0) {
+            throw new BizException(400, "小费不能为负数");
+        }
+        String room = req.getRoom() == null || req.getRoom().trim().isEmpty()
+                ? user.getRoom() : req.getRoom().trim();
+        if (room == null || !room.matches("\\d{3,5}")) {
+            throw new BizException(400, "宿舍号格式不正确，如 512");
+        }
+        if (req.getRemark() != null && req.getRemark().length() > 255) {
+            throw new BizException(400, "备注最多 255 个字");
         }
         safetyService.requireNotRestricted(uid);
 
@@ -63,12 +87,11 @@ public class OrderService {
         o.setBuyerId(uid);
         o.setGender(user.getGender());
         o.setBuilding(user.getBuilding());
-        o.setRoom(req.getRoom() == null || req.getRoom().trim().isEmpty()
-                ? user.getRoom() : req.getRoom().trim());
+        o.setRoom(room);
         o.setStallId(req.getStallId());
         o.setItems(req.getItems().trim());
         o.setEstPrice(req.getEstPrice());
-        o.setTip(req.getTip() == null ? BigDecimal.ZERO : req.getTip());
+        o.setTip(tip);
         o.setExpectTime(req.getExpectTime());
         o.setRemark(req.getRemark());
         o.setShowTagsAfter(req.getShowTagsAfter() == null ? Boolean.TRUE : req.getShowTagsAfter());
@@ -144,6 +167,7 @@ public class OrderService {
     }
 
     /** 抢单：先到先得，只有一个人能成功 */
+    @Transactional
     public Order accept(Long uid, Long id) {
         Order o = requireOrder(id);
         User me = userMapper.selectById(uid);
@@ -160,7 +184,6 @@ public class OrderService {
             throw new BizException(403, "你们之间已拉黑，无法接单");
         }
         if (isExpired(o)) {
-            markExpired(o.getId());
             throw new BizException(409, "这单已超时下架");
         }
         safetyService.requireNotRestricted(uid);
@@ -181,6 +204,7 @@ public class OrderService {
         return accepted;
     }
 
+    @Transactional
     public Order deliver(Long uid, Long id) {
         Order o = orderMapper.selectById(id);
         if (o == null) {
@@ -192,14 +216,21 @@ public class OrderService {
         if (!"已接单".equals(o.getStatus())) {
             throw new BizException(400, "当前状态不能标记送达");
         }
-        o.setStatus("已送达");
-        o.setDeliveredAt(LocalDateTime.now());
-        orderMapper.updateById(o);
-        fill(o);
-        pushService.orderStatus(o.getBuyerId(), "order.delivered", o);
-        return o;
+        int rows = orderMapper.update(null, new LambdaUpdateWrapper<Order>()
+                .eq(Order::getId, id)
+                .eq(Order::getRunnerId, uid)
+                .eq(Order::getStatus, "已接单")
+                .set(Order::getStatus, "已送达")
+                .set(Order::getDeliveredAt, LocalDateTime.now()));
+        if (rows != 1) {
+            throw new BizException(409, "订单状态已变化，请刷新后重试");
+        }
+        Order updated = fill(orderMapper.selectById(id));
+        pushService.orderStatus(updated.getBuyerId(), "order.delivered", updated);
+        return updated;
     }
 
+    @Transactional
     public Order confirm(Long uid, Long id, BigDecimal actualPrice) {
         Order o = orderMapper.selectById(id);
         if (o == null) {
@@ -214,70 +245,95 @@ public class OrderService {
         if (actualPrice != null && actualPrice.signum() < 0) {
             throw new BizException(400, "实付饭钱不能为负数");
         }
-        o.setActualPrice(actualPrice == null ? o.getEstPrice() : actualPrice);
-        o.setStatus("已完成");
-        o.setFinishedAt(LocalDateTime.now());
-        orderMapper.updateById(o);
-        fill(o);
-        pushService.orderStatus(o.getRunnerId(), "order.confirmed", o);
-        return o;
+        BigDecimal price = actualPrice == null ? o.getEstPrice() : actualPrice;
+        int rows = orderMapper.update(null, new LambdaUpdateWrapper<Order>()
+                .eq(Order::getId, id)
+                .eq(Order::getBuyerId, uid)
+                .eq(Order::getStatus, "已送达")
+                .set(Order::getActualPrice, price)
+                .set(Order::getStatus, "已完成")
+                .set(Order::getFinishedAt, LocalDateTime.now()));
+        if (rows != 1) {
+            throw new BizException(409, "订单状态已变化，请刷新后重试");
+        }
+        Order updated = fill(orderMapper.selectById(id));
+        pushService.orderStatus(updated.getRunnerId(), "order.confirmed", updated);
+        return updated;
     }
 
     /** 取消：下单方取消 / 接单方取消接单（退回待接单）；接单后取消记爽约 */
+    @Transactional
     public Order cancel(Long uid, Long id, String reason) {
         Order o = requireOrder(id);
         String r = reason == null || reason.trim().isEmpty() ? "未说明" : reason.trim();
+        if (r.length() > 100) {
+            throw new BizException(400, "取消原因最多 100 个字");
+        }
         Long notifyUid = null;
-        String by = null;
+        String by;
         if (uid.equals(o.getBuyerId())) {
-            if ("待接单".equals(o.getStatus())) {
-                o.setCancelReason(r);
-            } else if ("已接单".equals(o.getStatus())) {
-                o.setCancelReason(r);
-                safetyService.recordNoShow(uid, id, "buyer", r);
-            } else {
+            if (!"待接单".equals(o.getStatus()) && !"已接单".equals(o.getStatus())) {
                 throw new BizException(400, "当前状态不能取消");
             }
-            notifyUid = o.getRunnerId();
+            String oldStatus = o.getStatus();
+            int rows = orderMapper.update(null, new LambdaUpdateWrapper<Order>()
+                    .eq(Order::getId, id)
+                    .eq(Order::getBuyerId, uid)
+                    .eq(Order::getStatus, oldStatus)
+                    .set(Order::getStatus, "已取消")
+                    .set(Order::getCancelReason, r));
+            if (rows != 1) {
+                throw new BizException(409, "订单状态已变化，请刷新后重试");
+            }
+            if ("已接单".equals(oldStatus)) {
+                safetyService.recordNoShow(uid, id, "buyer", r);
+                notifyUid = o.getRunnerId();
+            }
             by = "buyer";
-            o.setStatus("已取消");
-            orderMapper.updateById(o);
         } else if (uid.equals(o.getRunnerId())) {
             if (!"已接单".equals(o.getStatus())) {
                 throw new BizException(400, "当前状态不能取消接单");
             }
+            int rows = orderMapper.update(null, new LambdaUpdateWrapper<Order>()
+                    .eq(Order::getId, id)
+                    .eq(Order::getRunnerId, uid)
+                    .eq(Order::getStatus, "已接单")
+                    .set(Order::getStatus, "待接单")
+                    .set(Order::getRunnerId, null)
+                    .set(Order::getAcceptedAt, null));
+            if (rows != 1) {
+                throw new BizException(409, "订单状态已变化，请刷新后重试");
+            }
             safetyService.recordNoShow(uid, id, "runner", r);
             notifyUid = o.getBuyerId();
             by = "runner";
-            o.setRunnerId(null);
-            o.setStatus("待接单");
-            o.setAcceptedAt(null);
-            orderMapper.updateById(o);
         } else {
             throw new BizException(403, "无权操作该订单");
         }
-        fill(o);
+        Order updated = fill(orderMapper.selectById(id));
         if (notifyUid != null) {
-            pushService.orderStatus(notifyUid, "order.canceled", o, Map.of("by", by));
+            pushService.orderStatus(notifyUid, "order.canceled", updated, Map.of("by", by));
         }
-        return o;
+        return updated;
     }
 
     /** 每分钟把超过 60 分钟无人接的单标记为已下架（大厅同时按时间即时过滤） */
+    @Transactional
     @Scheduled(fixedDelay = 60_000)
     public void expireStale() {
         LocalDateTime deadline = LocalDateTime.now().minusMinutes(EXPIRE_MINUTES);
         List<Order> stale = orderMapper.selectList(new LambdaQueryWrapper<Order>()
                 .eq(Order::getStatus, "待接单")
                 .lt(Order::getCreatedAt, deadline));
-        if (stale.isEmpty()) {
-            return;
-        }
-        orderMapper.update(null, new LambdaUpdateWrapper<Order>()
-                .eq(Order::getStatus, "待接单")
-                .lt(Order::getCreatedAt, deadline)
-                .set(Order::getStatus, "已下架"));
         for (Order o : stale) {
+            int rows = orderMapper.update(null, new LambdaUpdateWrapper<Order>()
+                    .eq(Order::getId, o.getId())
+                    .eq(Order::getStatus, "待接单")
+                    .lt(Order::getCreatedAt, deadline)
+                    .set(Order::getStatus, "已下架"));
+            if (rows != 1) {
+                continue;
+            }
             o.setStatus("已下架");
             fill(o);
             pushService.orderStatus(o.getBuyerId(), "order.expired", o);
@@ -298,13 +354,6 @@ public class OrderService {
         return "待接单".equals(o.getStatus())
                 && o.getCreatedAt() != null
                 && o.getCreatedAt().plusMinutes(EXPIRE_MINUTES).isBefore(LocalDateTime.now());
-    }
-
-    private void markExpired(Long id) {
-        orderMapper.update(null, new LambdaUpdateWrapper<Order>()
-                .eq(Order::getId, id)
-                .eq(Order::getStatus, "待接单")
-                .set(Order::getStatus, "已下架"));
     }
 
     /** 「512」→「5楼」：非参与者只露楼层 */

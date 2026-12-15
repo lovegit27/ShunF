@@ -41,12 +41,56 @@
 | PLAN-20261122-02 | 2026-11-22 | 未登录首屏精简为「品牌名 + 登录」独立登录页 | `已完成` | 6/6 |
 | PLAN-20261215-01 | 2026-12-15 | 重建干净 Git 历史，排除已忽略文件 | `已完成` | 4/4 |
 | PLAN-20261215-02 | 2026-12-15 | 删除项目内全部 skill，降低模型上下文干扰 | `已完成` | 2/2 |
+| PLAN-20261215-03 | 2026-12-15 | 工程阶段 0 + 阶段 1：仓库收敛、数据一致性与测试 CI | `已完成` | 8/8 |
 
 ## 2. 当前计划
 
 无进行中的计划。
 
 ## 3. 计划归档
+
+### PLAN-20261215-03 · 工程阶段 0 + 阶段 1：仓库收敛、数据一致性与测试 CI
+
+- 状态：`已完成`
+- 关联：`state.md` §5 · 2026-12-15 · T-007
+- 目标：完成阶段 0（单一前端源码、清理跟踪产物、补 Maven Wrapper 与文档）与阶段 1（Flyway 迁移与约束、事务与条件更新、唯一冲突 409、输入校验、集成测试、CI），不改变 P0 业务语义。
+- 范围外：阶段 2（登录限流、JWT 吊销、WS ticket、列表分页、部署流水线）；P1/P2 新功能；支付/学籍审核。
+
+| # | 任务 | 验收方式 | 状态 |
+| --- | --- | --- | --- |
+| T1 | 收敛前端唯一源码（删除 `frontend/` 重复目录，README 迁到 `shunlu-frontend/README.md`） | `git ls-files frontend` 无输出；`shunlu-frontend/README.md` 存在 | `已完成` |
+| T2 | 清理跟踪产物、补 Maven Wrapper、更新根 README/实现说明 | `git ls-files -ci --exclude-standard` 无输出；`backend/mvnw`/`mvnw.cmd` 存在且 `mvnw.cmd -v` 输出 Maven 3.9.9；文档无旧 schema 步骤 | `已完成` |
+| T3 | 引入 Flyway：`V1__baseline.sql` + `V2__constraints.sql`（昵称唯一、待回应邀约唯一、索引/外键），移除手写 schema/migration 脚本 | `mvn test` 空库迁移 V1+V2 成功；既有 `shunlu` 库 baseline 1 → V2 成功；20 个外键存在 | `已完成` |
+| T4 | 后端一致性：服务层 `@Transactional`、状态机条件更新、唯一键冲突转 409、推送提交后发送、异常处理日志化 | 集成测试覆盖并发/冲突/状态机；`GlobalExceptionHandler` 无 `printStackTrace` | `已完成` |
+| T5 | 输入校验：Bean Validation 依赖 + DTO/Controller 校验、密码 ≥ 8、业务不变量（金额/宿舍号/档口/长度） | 非法请求返回 400/409 而非 500；前端注册 ≥ 8 且脚本同步 | `已完成` |
+| T6 | 集成测试：`@SpringBootTest` + 本地/CI MySQL 测试库，覆盖校验、唯一冲突、并发抢单、状态机、隐私遮罩 | `mvn test` 通过，测试不污染 `shunlu` 库 | `已完成` |
+| T7 | CI：GitHub Actions 后端测试（MySQL service）+ 前端 type-check/build | `.github/workflows/ci.yml` 存在；本地执行等价命令通过（远程 Actions 首次运行 `[未验证]`） | `已完成` |
+| T8 | 全量验证与台账：`mvn test`、前端 type-check/build、Flyway 迁移、启动后端跑 acceptance/ws 脚本合理子集或全量，更新 `state.md` | 验证命令输出留证；`plan.md`/`state.md` 同步 | `已完成` |
+
+#### 落地内容
+
+| 领域 | 变更 |
+| --- | --- |
+| 仓库收敛 | 删除 `frontend/` 重复源码；新增 `shunlu-frontend/README.md`；`scripts/screenshots/` 取消跟踪并忽略；补 `backend/mvnw`、`mvnw.cmd`、`.mvn/wrapper/` |
+| 数据库迁移 | 新增 `db/migration/V1__baseline.sql`、`V2__constraints.sql`；删除 `schema.sql`、`migration-v2.sql`、`migration-v3.sql`；`application.yml` 启用 Flyway（兼容旧库 baseline） |
+| 后端一致性 | `OrderService`/`SocialService`/`AuthService` 加 `@Transactional`；状态流转改条件 UPDATE；唯一键冲突映射 409；`PushService` 事务提交后发 WebSocket；`GlobalExceptionHandler` 处理校验/冲突异常并日志化 |
+| 输入校验 | 引入 `spring-boot-starter-validation`；DTO 增补 `@NotBlank/@NotNull/@Size/@Pattern/@DecimalMin/@Digits`；Controller `@Valid`；密码 8–72 位；前端注册/发单校验与验收脚本同步 |
+| 测试与 CI | 新增 `BackendIntegrationTest`（9 个集成测试）；`src/test/resources/application-test.yml` 使用 `shunlu_test`；新增 `.github/workflows/ci.yml` |
+
+#### 验证
+
+- 后端集成测试：`mvn test` → `Tests run: 9, Failures: 0, Errors: 0`；空库 Flyway V1 + V2 成功。
+- 既有库迁移：启动后端 → `Successfully baselined schema with version: 1` → `Migrating schema shunlu to version "2 - constraints"` → `Successfully applied 1 migration`。
+- 验收脚本：`bash scripts/acceptance.sh` → `93 passed, 0 failed`。
+- 推送验收：`node scripts/ws-acceptance.mjs` → `21 passed, 0 failed`。
+- 前端：`npm run type-check` 通过；`npm run build:h5` → `DONE Build complete.`；`npm ci --dry-run` 通过。
+- Maven Wrapper：`mvnw.cmd -v` → Apache Maven 3.9.9；`git ls-files -ci --exclude-standard` 无输出；`frontend/`、`scripts/screenshots/` 跟踪数均为 0。
+- 远程 CI 首次运行：`[未验证]`（尚未推送触发 GitHub Actions）。
+
+#### 变更记录
+
+- 2026-12-15：登记并开始执行。
+- 2026-12-15：T1–T8 完成；补充本地既有库迁移与全量验收证据。
 
 ### PLAN-20261215-02 · 删除项目内全部 skill，降低模型上下文干扰
 

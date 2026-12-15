@@ -77,6 +77,9 @@ public class SafetyService {
         if (dup > 0) {
             throw new BizException(409, "这一单你已经举报过了");
         }
+        if (req.getDetail() != null && req.getDetail().length() > 200) {
+            throw new BizException(400, "补充说明最多 200 个字");
+        }
         Report r = new Report();
         r.setOrderId(o.getId());
         r.setFromId(uid);
@@ -84,7 +87,11 @@ public class SafetyService {
         r.setReason(reason);
         r.setDetail(req.getDetail());
         r.setCreatedAt(LocalDateTime.now());
-        reportMapper.insert(r);
+        try {
+            reportMapper.insert(r);
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            throw new BizException(409, "这一单你已经举报过了");
+        }
         return r;
     }
 
@@ -139,7 +146,11 @@ public class SafetyService {
             b.setUserId(uid);
             b.setBlockedId(targetId);
             b.setCreatedAt(LocalDateTime.now());
-            blockMapper.insert(b);
+            try {
+                blockMapper.insert(b);
+            } catch (org.springframework.dao.DuplicateKeyException ignored) {
+                // 并发重复拉黑：保持幂等
+            }
         }
         Block saved = blockMapper.selectOne(new LambdaQueryWrapper<Block>()
                 .eq(Block::getUserId, uid)

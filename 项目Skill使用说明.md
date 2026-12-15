@@ -70,7 +70,7 @@ Skill 是面向特定领域的工作方法说明书，规定：
 - 感谢、好友、举报、拉黑使用唯一键防重复；
 - 通知按 `(user_id, read_at)` 支撑未读统计；
 - 邀约/订单过期使用时间条件更新；
-- 提供 `schema.sql` + `migration-v2/v3.sql`。
+- 提供 Flyway 迁移：`db/migration/V1__baseline.sql` + `V2__constraints.sql`。
 
 ### 3.5 secure-code-guardian：安全与隐私
 

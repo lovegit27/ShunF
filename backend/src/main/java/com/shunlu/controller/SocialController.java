@@ -9,6 +9,7 @@ import com.shunlu.dto.ThanksReq;
 import com.shunlu.entity.Invite;
 import com.shunlu.entity.Thanks;
 import com.shunlu.service.SocialService;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,7 +37,7 @@ public class SocialController {
     @PostMapping("/orders/{id}/thanks")
     public Result<Thanks> thanks(@RequestAttribute("uid") Long uid,
                                  @PathVariable Long id,
-                                 @RequestBody(required = false) ThanksReq req) {
+                                 @Valid @RequestBody(required = false) ThanksReq req) {
         return Result.ok(socialService.sendThanks(uid, id, req));
     }
 
@@ -48,7 +49,7 @@ public class SocialController {
 
     /** 发起邀约 */
     @PostMapping("/invites")
-    public Result<Invite> invite(@RequestAttribute("uid") Long uid, @RequestBody InviteReq req) {
+    public Result<Invite> invite(@RequestAttribute("uid") Long uid, @Valid @RequestBody InviteReq req) {
         return Result.ok(socialService.sendInvite(uid, req));
     }
 

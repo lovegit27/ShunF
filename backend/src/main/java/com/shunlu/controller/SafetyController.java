@@ -6,6 +6,7 @@ import com.shunlu.entity.Block;
 import com.shunlu.entity.NoShow;
 import com.shunlu.entity.Report;
 import com.shunlu.service.SafetyService;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,7 +33,7 @@ public class SafetyController {
 
     /** 举报订单另一方（同一单只能举报一次） */
     @PostMapping("/reports")
-    public Result<Report> report(@RequestAttribute("uid") Long uid, @RequestBody ReportReq req) {
+    public Result<Report> report(@RequestAttribute("uid") Long uid, @Valid @RequestBody ReportReq req) {
         return Result.ok(safetyService.report(uid, req));
     }
 

@@ -1,6 +1,7 @@
 package com.shunlu.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shunlu.common.BizException;
 import com.shunlu.dto.FriendsResp;
@@ -20,8 +21,13 @@ import com.shunlu.mapper.OrderMapper;
 import com.shunlu.mapper.StallMapper;
 import com.shunlu.mapper.ThanksMapper;
 import com.shunlu.mapper.UserMapper;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -66,6 +72,7 @@ public class SocialService {
     private final ObjectMapper objectMapper;
     private final SafetyService safetyService;
     private final PushService pushService;
+    private final TransactionTemplate requiresNewTx;
 
     public SocialService(OrderMapper orderMapper,
                          UserMapper userMapper,
@@ -75,7 +82,8 @@ public class SocialService {
                          FriendshipMapper friendshipMapper,
                          ObjectMapper objectMapper,
                          SafetyService safetyService,
-                         PushService pushService) {
+                         PushService pushService,
+                         PlatformTransactionManager txManager) {
         this.orderMapper = orderMapper;
         this.userMapper = userMapper;
         this.stallMapper = stallMapper;
@@ -85,10 +93,13 @@ public class SocialService {
         this.objectMapper = objectMapper;
         this.safetyService = safetyService;
         this.pushService = pushService;
+        this.requiresNewTx = new TransactionTemplate(txManager);
+        this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     // ==================== 感谢 / 点赞 ====================
 
+    @Transactional
     public Thanks sendThanks(Long uid, Long orderId, ThanksReq req) {
         Order o = requireOrder(orderId);
         if (!"已完成".equals(o.getStatus())) {
@@ -99,6 +110,9 @@ public class SocialService {
         String type = req == null || isBlank(req.getType()) ? "感谢" : req.getType().trim();
         if (!THANK_TYPES.contains(type)) {
             throw new BizException(400, "不支持的感谢类型");
+        }
+        if (req != null && req.getMessage() != null && req.getMessage().length() > 200) {
+            throw new BizException(400, "留言最多 200 个字");
         }
         long dup = thanksMapper.selectCount(new LambdaQueryWrapper<Thanks>()
                 .eq(Thanks::getOrderId, orderId)
@@ -112,9 +126,13 @@ public class SocialService {
         t.setFromId(uid);
         t.setToId(toId);
         t.setType(type);
-        t.setMessage(req.getMessage());
+        t.setMessage(req == null ? null : req.getMessage());
         t.setCreatedAt(LocalDateTime.now());
-        thanksMapper.insert(t);
+        try {
+            thanksMapper.insert(t);
+        } catch (DuplicateKeyException e) {
+            throw new BizException(409, "你已经表达过这份心意了");
+        }
 
         // 互点感谢即结缘（方案 10.6）
         long mutual = thanksMapper.selectCount(new LambdaQueryWrapper<Thanks>()
@@ -184,6 +202,7 @@ public class SocialService {
 
     // ==================== 邀约 ====================
 
+    @Transactional
     public Invite sendInvite(Long uid, InviteReq req) {
         if (req == null || req.getOrderId() == null) {
             throw new BizException(400, "请从带饭完成的订单发起邀约");
@@ -206,12 +225,16 @@ public class SocialService {
         if (!INVITE_TYPES.contains(type)) {
             throw new BizException(400, "不支持的邀约类型");
         }
+        if (req.getMessage() != null && req.getMessage().length() > 200) {
+            throw new BizException(400, "留言最多 200 个字");
+        }
+        // 同一对用户最多一条待回应邀约（两个方向都算）
         long dup = inviteMapper.selectCount(new LambdaQueryWrapper<Invite>()
-                .eq(Invite::getFromId, uid)
-                .eq(Invite::getToId, toId)
-                .eq(Invite::getStatus, STATUS_PENDING));
+                .eq(Invite::getStatus, STATUS_PENDING)
+                .and(w -> w.eq(Invite::getFromId, uid).eq(Invite::getToId, toId)
+                        .or().eq(Invite::getFromId, toId).eq(Invite::getToId, uid)));
         if (dup > 0) {
-            throw new BizException(409, "你已经有一条待回应的邀约了");
+            throw new BizException(409, "你们之间已经有一条待回应的邀约了");
         }
         long declined = inviteMapper.selectCount(new LambdaQueryWrapper<Invite>()
                 .eq(Invite::getFromId, uid)
@@ -229,13 +252,18 @@ public class SocialService {
         inv.setMessage(req.getMessage());
         inv.setStatus(STATUS_PENDING);
         inv.setCreatedAt(LocalDateTime.now());
-        inviteMapper.insert(inv);
+        try {
+            inviteMapper.insert(inv);
+        } catch (DuplicateKeyException e) {
+            throw new BizException(409, "你们之间已经有一条待回应的邀约了");
+        }
         Invite saved = fillInvite(inv);
         pushService.newInvite(saved);
         return saved;
     }
 
     /** 接受 / 婉拒邀约；接受即结缘 */
+    @Transactional
     public Invite respondInvite(Long uid, Long inviteId, boolean accept) {
         Invite inv = inviteMapper.selectById(inviteId);
         if (inv == null) {
@@ -249,17 +277,22 @@ public class SocialService {
         }
         if (inv.getCreatedAt() != null
                 && inv.getCreatedAt().isBefore(LocalDateTime.now().minusDays(INVITE_EXPIRE_DAYS))) {
-            inv.setStatus(STATUS_EXPIRED);
-            inviteMapper.updateById(inv);
-            Invite expired = fillInvite(inv);
-            pushService.inviteExpired(expired);
+            markInviteExpiredAndNotify(inv);
             throw new BizException(400, "邀约已过期");
         }
         if (safetyService.isBlocked(inv.getFromId(), inv.getToId())) {
             throw new BizException(403, "你们之间已拉黑，无法回应邀约");
         }
-        inv.setStatus(accept ? STATUS_ACCEPTED : STATUS_DECLINED);
-        inviteMapper.updateById(inv);
+        String nextStatus = accept ? STATUS_ACCEPTED : STATUS_DECLINED;
+        int rows = inviteMapper.update(null, new LambdaUpdateWrapper<Invite>()
+                .eq(Invite::getId, inviteId)
+                .eq(Invite::getToId, uid)
+                .eq(Invite::getStatus, STATUS_PENDING)
+                .set(Invite::getStatus, nextStatus));
+        if (rows != 1) {
+            throw new BizException(409, "这条邀约已经处理过了");
+        }
+        inv.setStatus(nextStatus);
         if (accept) {
             Order o = inv.getOrderId() == null ? null : orderMapper.selectById(inv.getOrderId());
             ensureFriendship(inv.getFromId(), inv.getToId(), o);
@@ -270,6 +303,7 @@ public class SocialService {
     }
 
     /** 每分钟把超过 7 天未回应的邀约标记为已过期，并通知双方 */
+    @Transactional
     @Scheduled(fixedDelay = 60_000)
     public void sweepInvites() {
         expireStaleInvites();
@@ -283,14 +317,39 @@ public class SocialService {
                 .lt(Invite::getCreatedAt, cutoff));
         int count = 0;
         for (Invite inv : stale) {
+            int rows = inviteMapper.update(null, new LambdaUpdateWrapper<Invite>()
+                    .eq(Invite::getId, inv.getId())
+                    .eq(Invite::getStatus, STATUS_PENDING)
+                    .lt(Invite::getCreatedAt, cutoff)
+                    .set(Invite::getStatus, STATUS_EXPIRED));
+            if (rows != 1) {
+                continue;
+            }
             inv.setStatus(STATUS_EXPIRED);
-            inviteMapper.updateById(inv);
             pushService.inviteExpired(fillInvite(inv));
             count++;
         }
         return count;
     }
 
+    /**
+     * 过期更新必须独立提交：respondInvite 之后会抛出 400，让外层事务回滚时
+     * 不能把「已过期」状态一起回滚掉，同时保证通知只落库一次。
+     */
+    private void markInviteExpiredAndNotify(Invite inv) {
+        requiresNewTx.executeWithoutResult(status -> {
+            int rows = inviteMapper.update(null, new LambdaUpdateWrapper<Invite>()
+                    .eq(Invite::getId, inv.getId())
+                    .eq(Invite::getStatus, STATUS_PENDING)
+                    .set(Invite::getStatus, STATUS_EXPIRED));
+            if (rows == 1) {
+                inv.setStatus(STATUS_EXPIRED);
+                pushService.inviteExpired(fillInvite(inv));
+            }
+        });
+    }
+
+    @Transactional
     public Map<String, Object> invitesMine(Long uid) {
         expireStaleInvites();
         Map<String, Object> out = new LinkedHashMap<>();
@@ -317,6 +376,7 @@ public class SocialService {
         return resp;
     }
 
+    @Transactional
     public MessagesResp messages(Long uid) {
         expireStaleInvites();
         MessagesResp resp = new MessagesResp();
@@ -348,17 +408,30 @@ public class SocialService {
     // ==================== 资料 / 可见性 ====================
 
     /** 保存我的标签与可见性；返回最新用户 */
+    @Transactional
     public User updateProfile(Long uid, com.shunlu.dto.ProfileReq req) {
         User u = userMapper.selectById(uid);
         if (u == null) {
             throw new BizException(404, "用户不存在");
         }
         if (req.getTags() != null) {
-            List<String> tags = req.getTags();
-            if (tags.size() > 5) {
+            List<String> clean = new ArrayList<>();
+            for (String t : req.getTags()) {
+                String s = t == null ? "" : t.trim();
+                if (s.isEmpty()) {
+                    throw new BizException(400, "兴趣标签不能为空");
+                }
+                if (s.length() > 20) {
+                    throw new BizException(400, "单个兴趣标签最多 20 个字");
+                }
+                if (!clean.contains(s)) {
+                    clean.add(s);
+                }
+            }
+            if (clean.size() > 5) {
                 throw new BizException(400, "兴趣标签最多选 5 个");
             }
-            u.setTags(writeTags(tags));
+            u.setTags(writeTags(clean));
         }
         if (req.getTagVisibility() != null) {
             String vis = req.getTagVisibility().trim();
@@ -368,10 +441,16 @@ public class SocialService {
             u.setTagVisibility(vis);
         }
         if (req.getBio() != null) {
+            if (req.getBio().length() > 200) {
+                throw new BizException(400, "简介最多 200 个字");
+            }
             u.setBio(req.getBio());
         }
         if (req.getNickname() != null && !req.getNickname().trim().isEmpty()) {
             String nickname = req.getNickname().trim();
+            if (nickname.length() > 20) {
+                throw new BizException(400, "昵称最多 20 个字");
+            }
             long dup = userMapper.selectCount(new LambdaQueryWrapper<User>()
                     .eq(User::getNickname, nickname)
                     .ne(User::getId, uid));
@@ -380,7 +459,11 @@ public class SocialService {
             }
             u.setNickname(nickname);
         }
-        userMapper.updateById(u);
+        try {
+            userMapper.updateById(u);
+        } catch (DuplicateKeyException e) {
+            throw new BizException(409, "昵称已被占用");
+        }
         return u;
     }
 
@@ -458,7 +541,12 @@ public class SocialService {
         f.setOrderId(o == null ? null : o.getId());
         f.setStallName(stallLabel(o));
         f.setCreatedAt(LocalDateTime.now());
-        friendshipMapper.insert(f);
+        try {
+            friendshipMapper.insert(f);
+        } catch (DuplicateKeyException e) {
+            // 并发下另一方已建立关系：保持幂等，不重复推送
+            return findFriendship(a, b);
+        }
         pushService.newFriend(a, b, f.getOrderId(), f.getStallName());
         pushService.newFriend(b, a, f.getOrderId(), f.getStallName());
         return f;

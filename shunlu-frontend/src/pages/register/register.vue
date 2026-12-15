@@ -87,8 +87,12 @@ async function submit() {
     uni.showToast({ title: '请填写昵称', icon: 'none' })
     return
   }
-  if (password.value.length < 4) {
-    uni.showToast({ title: '密码至少 4 位', icon: 'none' })
+  if (password.value.length < 8) {
+    uni.showToast({ title: '密码至少 8 位', icon: 'none' })
+    return
+  }
+  if (password.value.length > 72) {
+    uni.showToast({ title: '密码最多 72 位', icon: 'none' })
     return
   }
   if (!room.value.trim()) {

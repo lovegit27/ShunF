@@ -4,6 +4,7 @@ import com.shunlu.common.Result;
 import com.shunlu.dto.NotificationsResp;
 import com.shunlu.dto.ReadReq;
 import com.shunlu.service.NotificationService;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
@@ -42,7 +43,7 @@ public class NotificationController {
     /** {all:true} 全部已读，或 {ids:[...]} 指定通知已读 */
     @PostMapping("/read")
     public Result<Map<String, Object>> read(@RequestAttribute("uid") Long uid,
-                                            @RequestBody ReadReq req) {
+                                            @Valid @RequestBody ReadReq req) {
         int updated = notificationService.markRead(uid, req);
         return Result.ok(Map.of("updated", updated));
     }

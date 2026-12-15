@@ -12,9 +12,8 @@
 顺路带个饭/
 ├── 产品方案.md            # 产品方案
 ├── prototype/             # 纯前端可交互原型（HTML/CSS/JS，双击 index.html）
-├── backend/               # Spring Boot 3 + MyBatis-Plus + MySQL 后端
-├── shunlu-frontend/       # 可运行的 Uni-app (Vue3 + Vite + TS) 前端
-├── frontend/              # 前端源码包（与 shunlu-frontend/src 同步）
+├── backend/               # Spring Boot 3 + MyBatis-Plus + MySQL 后端（Flyway 迁移）
+├── shunlu-frontend/       # 唯一前端源码：Uni-app (Vue3 + Vite + TS)
 └── scripts/               # 自动化验收 / 冒烟 / UI 截图脚本
 ```
 
@@ -30,26 +29,31 @@
 
 ## 一、启动后端
 
-### 1. 建库建表
+### 1. 创建数据库
 
 ```bash
-mysql -uroot -p < backend/src/main/resources/schema.sql
+mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS shunlu DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci"
 ```
 
-会创建 `shunlu` 库、10 张表（用户/档口/订单/感谢/邀约/好友/举报/拉黑/爽约/通知），并写入 8 个档口种子数据。
+建表、种子数据与后续升级全部由 Flyway 自动执行（`backend/src/main/resources/db/migration/`）：
 
-> 已有旧库升级：依次执行 `migration-v2.sql`、`migration-v3.sql`（各自只需一次）。
+- `V1__baseline.sql`：10 张表 + 8 个档口种子；
+- `V2__constraints.sql`：昵称唯一、待回应邀约唯一、索引与外键。
+
+> 已有旧库升级：本地已有 `shunlu` 库时无需手工跑 SQL；`spring.flyway.baseline-on-migrate=true` 且基线版本为 1，启动后端后只会补执行 V2 及后续迁移（先备份数据库）。
 
 ### 2. 改数据库账号
 
-编辑 `backend/src/main/resources/application.yml` 里的 `username` / `password`。
+编辑 `backend/src/main/resources/application.yml` 里的 `username` / `password`（或注入 `SPRING_DATASOURCE_*` 环境变量）。
 
 ### 3. 启动
 
 ```bash
 cd backend
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
+
+Windows 使用 `mvnw.cmd spring-boot:run`。
 
 服务的 `http://localhost:8080`。
 
@@ -82,11 +86,9 @@ prod profile 额外启用：MyBatis SQL 日志切到 slf4j（INFO 下不打印�
 
 ## 二、启动前端
 
-见 [frontend/README.md](frontend/README.md)。简述：
+见 [shunlu-frontend/README.md](shunlu-frontend/README.md)。`shunlu-frontend/` 是唯一前端源码，无需从模板复制：
 
 ```bash
-npx degit dcloudio/uni-preset-vue#vite-ts shunlu-frontend
-# 把本仓库 frontend/src 的内容复制覆盖进 shunlu-frontend/src
 cd shunlu-frontend && npm install && npm run dev:h5
 ```
 
@@ -177,7 +179,7 @@ VITE_API_BASE=https://api.example.com npm run build:h5
 
 ## 五、关键实现说明
 
-- **认证**：密码使用 BCrypt（成本 12、随机盐）；token 为标准 JWT（HS256，`iss=shunlu`，有效期 `token-expire-days`，默认 7 天）。历史 SHA-256 密码在成功登录时无感升级为 BCrypt；切换 JWT 后旧格式 token 全部失效，需重新登录。
+- **认证**：注册密码至少 8 位、最多 72 位；密码使用 BCrypt（成本 12、随机盐）；token 为标准 JWT（HS256，`iss=shunlu`，有效期 `token-expire-days`，默认 7 天）。历史 SHA-256 密码在成功登录时无感升级为 BCrypt；切换 JWT 后旧格式 token 全部失效，需重新登录。
 - **抢单并发**：`accept` 用 `UPDATE ... WHERE runner_id IS NULL AND status='待接单'` 原子更新，受影响行数 ≠ 1 即判定「被抢先」，天然保证先到先得；同时拦截自接、异性、拉黑、超时。
 - **仅同性可见**：订单落库时固化下单方 `gender`，公告板/详情/接单都按当前用户性别过滤；楼栋与相邻楼栋（3栋↔4栋、7栋↔8栋）由服务端推导，不信任客户端参数。
 - **宿舍号隐私**：非订单参与者只看到「X楼」，接单后也只对买卖双方展示完整宿舍号；`room` 在详情接口按视角遮罩。
@@ -227,4 +229,12 @@ pwsh -File scripts/smoke-social.ps1    # 破冰链路冒烟：完成→感谢→
 pwsh -File scripts/ui-check.ps1        # 造数据 + 注入登录态，无头 Chrome 截图三个页面
 ```
 
-`acceptance.sh` 使用带时间戳的测试账号，结束后自动清理数据库；`ui-check.ps1` 截图输出到 `scripts/screenshots/`。
+`acceptance.sh` 使用带时间戳的测试账号，结束后自动清理数据库；`ui-check.ps1` 截图输出到 `scripts/screenshots/`（已忽略，不纳入版本库）。
+
+后端集成测试（不需要先启动后端；需要本地 MySQL，会自动创建 `shunlu_test` 库并执行 Flyway）：
+
+```bash
+cd backend && ./mvnw test
+```
+
+也可用 `TEST_DB_URL` / `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD` 覆盖测试库连接。CI 配置见 `.github/workflows/ci.yml`（MySQL 8 service + 后端测试 + 前端 type-check/build）。

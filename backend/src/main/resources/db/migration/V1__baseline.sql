@@ -1,13 +1,10 @@
 -- ============================================================
--- 顺路带个饭 · 数据库初始化脚本（MySQL 8）
--- 用法：mysql -uroot -p < schema.sql
+-- 顺路带个饭 · Flyway V1 基线（MySQL 8）
+-- 由 Spring Boot 启动时自动执行，无需手工建表。
 -- ============================================================
 
-CREATE DATABASE IF NOT EXISTS shunlu DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-USE shunlu;
-
 -- ---------- 用户 ----------
-CREATE TABLE IF NOT EXISTS users (
+CREATE TABLE users (
     id             BIGINT PRIMARY KEY AUTO_INCREMENT,
     nickname       VARCHAR(50)  NOT NULL,
     password       VARCHAR(100) NOT NULL,
@@ -22,7 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户';
 
 -- ---------- 档口 ----------
-CREATE TABLE IF NOT EXISTS stalls (
+CREATE TABLE stalls (
     id        BIGINT PRIMARY KEY AUTO_INCREMENT,
     canteen   VARCHAR(20) NOT NULL,
     name      VARCHAR(50) NOT NULL,
@@ -32,7 +29,7 @@ CREATE TABLE IF NOT EXISTS stalls (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='食堂档口';
 
 -- ---------- 订单 ----------
-CREATE TABLE IF NOT EXISTS orders (
+CREATE TABLE orders (
     id              BIGINT PRIMARY KEY AUTO_INCREMENT,
     buyer_id        BIGINT NOT NULL COMMENT '下单方',
     gender          VARCHAR(4) NOT NULL COMMENT '下单方性别，用于仅同性可见',
@@ -62,7 +59,7 @@ CREATE TABLE IF NOT EXISTS orders (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='带饭订单';
 
 -- ---------- 感谢（替代评分） ----------
-CREATE TABLE IF NOT EXISTS thanks (
+CREATE TABLE thanks (
     id         BIGINT PRIMARY KEY AUTO_INCREMENT,
     order_id   BIGINT NOT NULL,
     from_id    BIGINT NOT NULL,
@@ -75,7 +72,7 @@ CREATE TABLE IF NOT EXISTS thanks (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='感谢/点赞';
 
 -- ---------- 邀约 ----------
-CREATE TABLE IF NOT EXISTS invites (
+CREATE TABLE invites (
     id         BIGINT PRIMARY KEY AUTO_INCREMENT,
     from_id    BIGINT NOT NULL,
     to_id      BIGINT NOT NULL,
@@ -89,7 +86,7 @@ CREATE TABLE IF NOT EXISTS invites (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='邀约';
 
 -- ---------- 好友 ----------
-CREATE TABLE IF NOT EXISTS friendships (
+CREATE TABLE friendships (
     id         BIGINT PRIMARY KEY AUTO_INCREMENT,
     user_a     BIGINT NOT NULL,
     user_b     BIGINT NOT NULL,
@@ -101,7 +98,7 @@ CREATE TABLE IF NOT EXISTS friendships (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='好友关系';
 
 -- ---------- 举报 ----------
-CREATE TABLE IF NOT EXISTS reports (
+CREATE TABLE reports (
     id         BIGINT PRIMARY KEY AUTO_INCREMENT,
     order_id   BIGINT NOT NULL,
     from_id    BIGINT NOT NULL,
@@ -114,7 +111,7 @@ CREATE TABLE IF NOT EXISTS reports (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='举报记录';
 
 -- ---------- 拉黑 ----------
-CREATE TABLE IF NOT EXISTS blocks (
+CREATE TABLE blocks (
     id         BIGINT PRIMARY KEY AUTO_INCREMENT,
     user_id    BIGINT NOT NULL COMMENT '发起拉黑的人',
     blocked_id BIGINT NOT NULL COMMENT '被拉黑的人',
@@ -124,7 +121,7 @@ CREATE TABLE IF NOT EXISTS blocks (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='拉黑名单';
 
 -- ---------- 爽约记录 ----------
-CREATE TABLE IF NOT EXISTS no_shows (
+CREATE TABLE no_shows (
     id         BIGINT PRIMARY KEY AUTO_INCREMENT,
     user_id    BIGINT NOT NULL COMMENT '爽约方',
     order_id   BIGINT NOT NULL,
@@ -135,7 +132,7 @@ CREATE TABLE IF NOT EXISTS no_shows (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='爽约记录';
 
 -- ---------- 通知（推送历史 + 未读） ----------
-CREATE TABLE IF NOT EXISTS notifications (
+CREATE TABLE notifications (
     id         BIGINT PRIMARY KEY AUTO_INCREMENT,
     user_id    BIGINT NOT NULL COMMENT '接收人',
     type       VARCHAR(30) NOT NULL COMMENT 'order.new/order.accepted/.../invite.new/thanks.new/friend.new',

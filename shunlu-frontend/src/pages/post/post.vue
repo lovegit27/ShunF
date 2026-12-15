@@ -96,12 +96,17 @@ async function submit() {
     uni.showToast({ title: '请选择档口', icon: 'none' })
     return
   }
+  const estPrice = Number(form.value.estPrice)
+  if (!Number.isFinite(estPrice) || estPrice < 0) {
+    uni.showToast({ title: '请填写正确的预估饭钱', icon: 'none' })
+    return
+  }
   submitting.value = true
   try {
     const order: any = await createOrder({
       stallId: stall.id,
       items: form.value.items.trim(),
-      estPrice: Number(form.value.estPrice) || 0,
+      estPrice,
       tip: tipValues[tipIndex.value],
       room: form.value.room.trim(),
       expectTime: form.value.expectTime.trim(),

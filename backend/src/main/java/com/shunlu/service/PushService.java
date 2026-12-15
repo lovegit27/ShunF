@@ -9,6 +9,8 @@ import com.shunlu.mapper.UserMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
@@ -200,8 +202,23 @@ public class PushService {
     // ==================== 发送 ====================
 
     private void send(Long uid, String type, Map<String, Object> data) {
-        // 先持久化：离线用户也能在通知历史里看到
+        // 先持久化（参与当前事务）：事务回滚时通知一起回滚
         notificationService.save(uid, type, data);
+        Map<String, Object> snapshot = data == null ? null : new LinkedHashMap<>(data);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            // 事务提交后再发实时消息，避免“推送已发出但数据库回滚”
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    deliver(uid, type, snapshot);
+                }
+            });
+        } else {
+            deliver(uid, type, snapshot);
+        }
+    }
+
+    private void deliver(Long uid, String type, Map<String, Object> data) {
         Set<WebSocketSession> set = sessions.get(uid);
         if (set == null || set.isEmpty()) {
             return;

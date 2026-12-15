@@ -31,17 +31,17 @@
 
 | 维度 | 当前值 | 证据 |
 | --- | --- | --- |
-| 仓库 | `E:/ShunFood`，分支 `main`，单一初始提交（历史已重建），远端 `git@github.com:lovegit27/ShunF.git` | `git log --oneline --all`、`git remote -v` |
-| 后端 | Spring Boot 3.2.5 / Java 17 目标 / MyBatis-Plus 3.5.7 | `backend/pom.xml` |
-| 后端构建产物 | `backend/target/shunlu-backend-0.0.1-SNAPSHOT.jar` 本地存在，已被 `.gitignore` 排除、不再跟踪 | `git ls-files -ci --exclude-standard` |
-| 数据库 | MySQL 8，10 张表；`schema.sql` + `migration-v2.sql` + `migration-v3.sql` | `backend/src/main/resources/` |
-| 前端 | uni-app（Vue 3 + Vite + TS），7 个页面目录：login / register / index / order / post / message / profile | `shunlu-frontend/src/pages/` |
-| 前端构建 | `shunlu-frontend/dist` 存在（历史构建产物） | `ls shunlu-frontend/` |
-| 单元测试 | **无**（`backend/src/test` 不存在，无 CI） | `find backend/src/test` 为空 |
-| 自动化验收 | `scripts/acceptance.sh`、`scripts/ws-acceptance.mjs`、`scripts/smoke-social.ps1`、`scripts/ui-check.ps1` | `scripts/` |
-| 验收基线 | 93/93 业务断言、21/21 推送断言、H5 构建、prod CORS/WS 校验通过 | 来源：`项目Skill使用说明.md` §3.8（2026-11-22 记录），**本轮未重跑**；本轮登录页改动验证见 §3 |
-| 工作区 | 干净；`.idea/`、`backend/.idea/`、`backend/target/` 等已忽略文件不再受跟踪 | `git status --short`、`git ls-files -ci --exclude-standard` |
-| 文档 | `产品方案.md`、`项目实现说明.md`、`项目Skill使用说明.md`、`state.md`、`plan.md`、`AGENTS.md` | 仓库根目录 |
+| 仓库 | `E:/ShunFood`，分支 `main`，最近提交 `f7cffef chore: 删除项目内全部 skill`，远端 `git@github.com:lovegit27/ShunF.git` | `git log --oneline -3`、`git remote -v` |
+| 后端 | Spring Boot 3.2.5 / Java 17 目标 / MyBatis-Plus 3.5.7 / Flyway 9.22.3 / Bean Validation | `backend/pom.xml`、`backend/src/main/resources/application.yml` |
+| 后端构建产物 | `backend/target/` 本地存在，已被 `.gitignore` 排除、不再跟踪 | `git ls-files -ci --exclude-standard` |
+| 数据库 | MySQL 8，10 张表；Flyway 管理：`db/migration/V1__baseline.sql`（建表+种子）、`V2__constraints.sql`（昵称唯一、待回应邀约唯一生成列、索引、20 个外键）；旧手写 `schema.sql`/`migration-v2/v3.sql` 已删除 | `backend/src/main/resources/db/migration/`、`flyway_schema_history` 版本 2 |
+| 前端 | `shunlu-frontend/` 为唯一源码（uni-app Vue 3 + Vite + TS，7 个页面目录：login / register / index / order / post / message / profile）；原 `frontend/` 重复目录已删除 | `git ls-files frontend` 无输出、`shunlu-frontend/README.md` |
+| 前端构建 | `shunlu-frontend/dist` 存在（构建产物，已忽略）；`npm run build:h5` 可复现 | `npm run build:h5` |
+| 单元/集成测试 | `backend/src/test/java/com/shunlu/BackendIntegrationTest.java` 9 个集成测试（`shunlu_test` 库）；CI `.github/workflows/ci.yml` | `mvn test` → 9/9 |
+| 自动化验收 | `scripts/acceptance.sh`、`scripts/ws-acceptance.mjs`、`scripts/smoke-social.ps1`、`scripts/ui-check.ps1`；Maven Wrapper `backend/mvnw`、`mvnw.cmd` | `scripts/`、`backend/mvnw*` |
+| 验收基线 | 2026-12-15 实测：`mvn test` 9/9、业务断言 93/93、推送断言 21/21、H5 type-check/build 通过、既有库 Flyway 迁移成功 | 见 §3、§5 |
+| 工作区 | 阶段 0+1 变更未提交：`.gitignore`、README/实现说明/台账、`backend/`（pom/源码/迁移/测试/wrapper）、`shunlu-frontend/`、`scripts/`、`.github/`；`git ls-files -ci --exclude-standard` 无输出 | `git status --short` |
+| 文档 | `产品方案.md`、`项目实现说明.md`、`项目Skill使用说明.md`、`shunlu-frontend/README.md`、`state.md`、`plan.md`、`AGENTS.md` | 仓库根目录、`shunlu-frontend/` |
 | 项目内 Skills | 无（原 `.omp/skills/` 76 个文件已删除，仅保留使用说明文档） | `git ls-files .omp` 无输出 |
 
 ## 2. 里程碑
@@ -52,31 +52,56 @@
 | P1 | 线上支付（需资质，本期线下结算） | `待开始` | 未排期 |
 | P1 | 学籍核验改运营人工审核 | `待开始` | 未排期 |
 | P2 | 同好话题轻社区、感谢/结缘月度回顾 | `待开始` | 未排期 |
-| 工程化 | 单元测试与 CI | `待开始` | 当前无 `src/test`、无流水线 |
+| 工程化 | 单元测试与 CI | `已完成` | 阶段 0+1：Flyway 迁移、事务/条件更新、输入校验、9 个集成测试、GitHub Actions CI（2026-12-15） |
 
 ## 3. 验证状态
 
 | 检查 | 最近一次执行 | 结果 | 复跑前置条件 |
 | --- | --- | --- | --- |
-| `bash scripts/acceptance.sh` | 2026-11-22（历史记录） | 93/93 | MySQL 8 已建库；后端在 `:8080` 启动 |
-| `node scripts/ws-acceptance.mjs` | 2026-11-22（历史记录） | 21/21 | 同上 |
-| `npm run build:h5`（shunlu-frontend） | 2026-11-22 | `DONE Build complete.`（10.10s） | `node_modules` 已安装 |
+| `mvn test`（backend，本地 Maven 3.9.4 + JDK 21） | 2026-12-15 | 9/9 通过；空库 Flyway V1+V2 成功 | 本地 MySQL（自动创建 `shunlu_test`）或 `TEST_DB_URL` |
+| `mvnw.cmd -v`（backend） | 2026-12-15 | Apache Maven 3.9.9 | Windows 下用 `mvnw.cmd`（Git Bash 受 `HOME`/`JAVA_HOME` 环境变量影响） |
+| 既有库 Flyway 迁移（`shunlu`） | 2026-12-15 | baseline v1 → V2 applied；20 个外键存在 | 迁移前备份数据库 |
+| `bash scripts/acceptance.sh` | 2026-12-15 | 93 passed, 0 failed | 后端 `:8080`、MySQL `shunlu` |
+| `node scripts/ws-acceptance.mjs` | 2026-12-15 | 21 passed, 0 failed | 同上 |
+| `npm run type-check`（shunlu-frontend） | 2026-12-15 | 通过 | `node_modules` 已安装 |
+| `npm run build:h5`（shunlu-frontend） | 2026-12-15 | `DONE Build complete.` | 同上 |
+| `npm ci --dry-run`（shunlu-frontend） | 2026-12-15 | 通过（lock 与 package.json 同步） | 无 |
+| GitHub Actions `.github/workflows/ci.yml` | 2026-12-15 | `[未验证]` 尚未推送触发远程运行 | 推送至 `origin/main` 后查看 Actions |
 | prod profile CORS/WS/密钥 fail-fast | 2026-11-22（历史记录） | 通过 | 需 prod 环境变量 |
-| `npm run type-check`（shunlu-frontend） | 2026-11-22 | 通过（2.28s） | 无 |
-| 登录页真机尺寸验收（Chrome 639×1015） | 2026-11-22 | 通过：仅品牌+登录，无 tabBar；注册/登录/退出/401/守卫全链路 | 后端 `:8080`、H5 `:5173` |
-| 本轮文档变更 | 2026-11-22 | 文件创建成功、链接可达 | 无 |
+| 登录页真机尺寸验收（Chrome 639×1015） | 2026-11-22（历史记录） | 通过：仅品牌+登录，无 tabBar；注册/登录/退出/401/守卫全链路 | 后端 `:8080`、H5 `:5173` |
 
 ## 4. 已知问题与待办
 
 | # | 类型 | 内容 | 影响 | 状态 |
 | --- | --- | --- | --- | --- |
-| K-1 | 测试 | 后端无单元测试、无 CI，回归依赖手工脚本 | 重构风险靠验收脚本兜底 | `待开始` |
-| K-2 | 流程 | `frontend/src` 与 `shunlu-frontend/src` 靠手工复制同步，仅框架文件存在差异 | 双份源码可能漂移 | 观察 |
-| K-3 | 环境 | 验收脚本硬依赖本机 MySQL 与已启动后端 | 无法在纯前端环境复跑 | 已知 |
-| K-4 | 仓库 | 已重建历史并排除 `.idea/`、`backend/target/`；已绑定并推送至 `lovegit27/ShunF.git` | 无 | 已完成 |
-| K-5 | 文档 | `项目Skill使用说明.md` 自述“本轮未显式加载技能文件”，与实际执行方式需保持一致 | 说明性偏差 | 已知 |
+| K-1 | 测试 | 已补 9 个后端集成测试与 GitHub Actions CI；远程 Actions 首次运行尚未触发 | 并发/校验/状态机/隐私有自动回归；远程流水线待首次验证 | `已完成` |
+| K-2 | 流程 | 已删除 `frontend/` 重复源码，`shunlu-frontend/` 为唯一前端源码 | 无 | `已完成` |
+| K-3 | 环境 | 验收脚本硬依赖本机 MySQL 与已启动后端；集成测试依赖 MySQL（测试库连接可配置） | 纯前端环境仍无法复跑验收脚本 | `已知` |
+| K-4 | 仓库 | 已重建历史并排除 `.idea/`、`backend/target/`、`scripts/screenshots/`；已绑定并推送至 `lovegit27/ShunF.git` | 无 | `已完成` |
+| K-5 | 文档 | `项目Skill使用说明.md` 自述“本轮未显式加载技能文件”，与实际执行方式需保持一致 | 说明性偏差 | `已知` |
+| K-6 | 工程 | 阶段 2 待办：登录限流、JWT 吊销/刷新、WS ticket、列表分页、N+1 查询、多实例调度锁、部署与监控 | 当前仍适合小范围试跑，未达生产运维要求 | `待开始` |
 
 ## 5. 执行日志
+
+### 2026-12-15 · T-007 工程阶段 0 + 阶段 1（PLAN-20261215-03）
+
+- 变更：
+  - 仓库：删除 `frontend/` 重复源码；新增 `shunlu-frontend/README.md`；`scripts/screenshots/` 取消跟踪并写入 `.gitignore`；生成 `backend/mvnw`、`mvnw.cmd`、`.mvn/wrapper/maven-wrapper.properties`；更新 `.gitignore`（截图与 `.env.production/development`）。
+  - 文档：更新 `README.md`（Flyway 建库、唯一前端源码、集成测试/CI）、`项目实现说明.md`（Flyway、密码策略、测试/CI、本地启动）、`项目Skill使用说明.md`（迁移文件引用）。
+  - 数据库：新增 `backend/src/main/resources/db/migration/V1__baseline.sql`、`V2__constraints.sql`（昵称唯一、双向待回应邀约唯一生成列、查询索引、20 个外键）；删除 `schema.sql`、`migration-v2.sql`、`migration-v3.sql`；`application.yml` 启用 Flyway 与旧库 baseline。
+  - 后端一致性：`OrderService`/`SocialService`/`AuthService` 加 `@Transactional`；订单/邀约状态流转改为带状态条件的原子 UPDATE；唯一键竞态转 409；`PushService` 改为事务提交后发送 WebSocket；`GlobalExceptionHandler` 映射校验/唯一/完整性异常并日志化。
+  - 输入校验：`pom.xml` 加 `spring-boot-starter-validation`、Flyway、`spring-boot-starter-test`；全部请求 DTO 加 Bean Validation 约束并在 Controller 使用 `@Valid`；`OrderService.create` 校验档口存在、金额非负、宿舍号格式与长度；注册密码改为 8–72 位；同步 `login/register/post` 前端校验与 4 个验收脚本的测试密码。
+  - 测试/CI：新增 `backend/src/test/resources/application-test.yml`（`shunlu_test`、关闭 SQL 日志）与 `BackendIntegrationTest`（9 个用例：校验、并发昵称/抢单/感谢/邀约、送达取消竞争、状态机与隐私、取消/爽约、过期邀约持久化、超时下架）；新增 `.github/workflows/ci.yml`（MySQL 8 service + 后端测试 + 前端 type-check/build）。
+- 验证：
+  - `mvn test`（backend）→ `Tests run: 9, Failures: 0, Errors: 0`；空库 Flyway 成功应用 V1+V2。
+  - 启动后端（本地 `shunlu` 库）→ Flyway `Successfully baselined schema with version: 1`，`Migrating schema shunlu to version "2 - constraints"`，`Successfully applied 1 migration`；`flyway_schema_history` 当前版本 2，外键计数 20。
+  - `bash scripts/acceptance.sh` → `93 passed, 0 failed`。
+  - `node scripts/ws-acceptance.mjs` → `21 passed, 0 failed`。
+  - `npm run type-check` → 通过；`npm run build:h5` → `DONE Build complete.`；`npm ci --dry-run` → 通过。
+  - `mvnw.cmd -v` → Apache Maven 3.9.9；`git ls-files -ci --exclude-standard` 无输出；`git ls-files frontend`、`git ls-files scripts/screenshots` 均为空。
+  - 远程 GitHub Actions：`[未验证]`（尚未推送触发）。
+- 状态：`已完成`
+- 后续：阶段 2（登录限流、JWT 吊销/刷新、WS ticket、列表分页与 N+1、多实例调度锁、部署与监控）；推送本次提交后确认 CI 首次运行。
 
 ### 2026-12-15 · T-006 删除项目内全部 skill（PLAN-20261215-02）
 

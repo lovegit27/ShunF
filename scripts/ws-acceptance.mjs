@@ -50,7 +50,7 @@ async function api(method, path, token, body) {
 async function register(nickname, gender, building, room, tags = []) {
   const r = await api('POST', '/api/auth/register', null, {
     nickname,
-    password: '1234',
+    password: 'pass1234',
     gender,
     building,
     room,

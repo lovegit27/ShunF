@@ -10,7 +10,9 @@ import com.shunlu.dto.LoginReq;
 import com.shunlu.dto.RegisterReq;
 import com.shunlu.entity.User;
 import com.shunlu.mapper.UserMapper;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -29,6 +31,7 @@ public class AuthService {
         this.tokenService = tokenService;
     }
 
+    @Transactional
     public AuthResp register(RegisterReq req) {
         if (req.getNickname() == null || req.getNickname().trim().isEmpty()) {
             throw new BizException(400, "昵称不能为空");
@@ -37,8 +40,11 @@ public class AuthService {
         if (nickname.length() > 20) {
             throw new BizException(400, "昵称最多 20 个字");
         }
-        if (req.getPassword() == null || req.getPassword().length() < 4) {
-            throw new BizException(400, "密码至少 4 位");
+        if (req.getPassword() == null || req.getPassword().length() < 8) {
+            throw new BizException(400, "密码至少 8 位");
+        }
+        if (req.getPassword().length() > 72) {
+            throw new BizException(400, "密码最多 72 位");
         }
         if (!"男".equals(req.getGender()) && !"女".equals(req.getGender())) {
             throw new BizException(400, "性别只能是男或女");
@@ -84,7 +90,11 @@ public class AuthService {
         u.setTags(writeTags(req.getTags()));
         u.setTagVisibility(req.getTagVisibility() == null ? "after" : req.getTagVisibility());
         u.setCreatedAt(LocalDateTime.now());
-        userMapper.insert(u);
+        try {
+            userMapper.insert(u);
+        } catch (DuplicateKeyException e) {
+            throw new BizException(409, "昵称已被占用");
+        }
         return new AuthResp(tokenService.create(u.getId()), u);
     }
 

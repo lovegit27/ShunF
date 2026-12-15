@@ -28,7 +28,7 @@ function Get2($url, $token) { return Call 'GET' $url $null $token }
 
 function NewUser($name, $gender, $building, $room, $tags, $vis) {
     $r = Post '/api/auth/register' @{
-        nickname = $name; password = '123456'; gender = $gender
+        nickname = $name; password = '12345678'; gender = $gender
         building = $building; room = $room; tags = $tags; tagVisibility = $vis
     } $null
     return @{ token = $r.data.token; user = $r.data.user }

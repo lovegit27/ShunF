@@ -86,3 +86,8 @@ yarn-error.log*
 # 测试数据、本地上传文件
 upload/
 temp-file/
+
+# 生成物
+/scripts/screenshots/
+.env.production
+.env.development

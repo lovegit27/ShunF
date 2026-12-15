@@ -34,8 +34,8 @@ async function submit() {
     uni.showToast({ title: '请填写昵称', icon: 'none' })
     return
   }
-  if (password.value.length < 4) {
-    uni.showToast({ title: '密码至少 4 位', icon: 'none' })
+  if (!password.value) {
+    uni.showToast({ title: '请填写密码', icon: 'none' })
     return
   }
   loading.value = true

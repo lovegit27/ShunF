@@ -6,6 +6,7 @@ import com.shunlu.dto.ConfirmReq;
 import com.shunlu.dto.PostOrderReq;
 import com.shunlu.entity.Order;
 import com.shunlu.service.OrderService;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,7 +30,7 @@ public class OrderController {
 
     /** 发单 */
     @PostMapping
-    public Result<Order> create(@RequestAttribute("uid") Long uid, @RequestBody PostOrderReq req) {
+    public Result<Order> create(@RequestAttribute("uid") Long uid, @Valid @RequestBody PostOrderReq req) {
         return Result.ok(orderService.create(uid, req));
     }
 
@@ -67,7 +68,7 @@ public class OrderController {
     @PostMapping("/{id}/confirm")
     public Result<Order> confirm(@RequestAttribute("uid") Long uid,
                                  @PathVariable Long id,
-                                 @RequestBody(required = false) ConfirmReq req) {
+                                 @Valid @RequestBody(required = false) ConfirmReq req) {
         return Result.ok(orderService.confirm(uid, id, req == null ? null : req.getActualPrice()));
     }
 
@@ -75,7 +76,7 @@ public class OrderController {
     @PostMapping("/{id}/cancel")
     public Result<Order> cancel(@RequestAttribute("uid") Long uid,
                                 @PathVariable Long id,
-                                @RequestBody(required = false) CancelReq req) {
+                                @Valid @RequestBody(required = false) CancelReq req) {
         return Result.ok(orderService.cancel(uid, id, req == null ? null : req.getReason()));
     }
 }

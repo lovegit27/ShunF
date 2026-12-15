@@ -49,7 +49,7 @@ b64url() { # JWT base64url -> text
 register() { # nickname gender building room tagsjson visibility
   jq -nc --arg n "$1" --arg g "$2" --arg b "$3" --arg r "$4" \
     --argjson tags "$5" --arg v "$6" \
-    '{nickname:$n,password:"1234",gender:$g,building:$b,room:$r,tags:$tags,tagVisibility:$v}' |
+    '{nickname:$n,password:"pass1234",gender:$g,building:$b,room:$r,tags:$tags,tagVisibility:$v}' |
     api POST /api/auth/register '' "$(cat)"
 }
 
@@ -97,7 +97,7 @@ expect "错误密码被拒" 401 "$(curl -s -X POST "$BASE/api/auth/login" \
   -H 'Content-Type: application/json' \
   -d "{\"nickname\":\"$N_A\",\"password\":\"wrong\"}" | jq .code)"
 LOGIN_A=$(curl -s -X POST "$BASE/api/auth/login" -H 'Content-Type: application/json' \
-  -d "{\"nickname\":\"$N_A\",\"password\":\"1234\"}")
+  -d "{\"nickname\":\"$N_A\",\"password\":\"pass1234\"}")
 expect "正确密码登录" 0 "$(jget "$LOGIN_A" .code)"
 expect "登录 token 可用" 0 "$(api GET /api/auth/me "$(jget "$LOGIN_A" .data.token)" | jq .code)"
 
