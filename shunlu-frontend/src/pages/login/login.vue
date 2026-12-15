@@ -1,14 +1,32 @@
 <template>
-  <view class="page">
-    <view class="brand">
-      <text class="brand-name">顺路带个饭</text>
+  <view class="login">
+    <view class="poster">
+      <view class="brand">
+        <view class="name">顺路带个饭</view>
+        <view class="slogan">从食堂到宿舍，顺路捎一份！</view>
+      </view>
+      <image class="campus" src="/static/campus.svg" mode="widthFix" />
     </view>
-
-    <view class="card">
-      <input class="field" v-model="nickname" placeholder="昵称" />
-      <input class="field" type="password" v-model="password" placeholder="密码" @confirm="submit" />
-      <button class="btn" :disabled="loading" @click="submit">{{ loading ? '登录中…' : '登录' }}</button>
-      <view class="link" @click="goRegister">还没有账号？去注册</view>
+    <view class="panel">
+      <view class="form">
+        <view class="welcome">欢迎回来<text class="dot">.</text></view>
+        <view class="subtitle">登录你的校园带饭账号</view>
+        <label for="nickname">昵称</label>
+        <view class="entry">
+          <image src="/static/user.svg" />
+          <input id="nickname" v-model="nickname" placeholder="请输入昵称" confirm-type="next" />
+        </view>
+        <label for="password">密码</label>
+        <view class="entry">
+          <image src="/static/lock.svg" />
+          <input id="password" v-model="password" :password="!visible" placeholder="请输入密码" @confirm="submit" />
+          <button class="eye" :aria-label="visible ? '隐藏密码' : '显示密码'" @click="visible = !visible">
+            <image :src="visible ? '/static/eye.svg' : '/static/hidden.svg'" />
+          </button>
+        </view>
+        <button class="submit" :disabled="loading" @click="submit">{{ loading ? '登录中…' : '登录' }}<text v-if="!loading" class="arrow">→</text></button>
+        <view class="signup">还没有账号？<button class="link" @click="goRegister">立即注册</button></view>
+      </view>
     </view>
   </view>
 </template>
@@ -21,6 +39,7 @@ import { userStore } from '../../stores/user'
 
 const nickname = ref('')
 const password = ref('')
+const visible = ref(false)
 const loading = ref(false)
 
 onLoad(() => {
@@ -30,6 +49,7 @@ onLoad(() => {
 })
 
 async function submit() {
+  if (loading.value) return
   if (!nickname.value.trim()) {
     uni.showToast({ title: '请填写昵称', icon: 'none' })
     return
@@ -57,23 +77,42 @@ function goRegister() {
 </script>
 
 <style scoped>
-.page {
-  min-height: 100vh;
-  box-sizing: border-box;
-  padding: calc(env(safe-area-inset-top) + 160rpx) 48rpx 80rpx;
-  background: #f6f4ef;
+.login { display:flex; min-height:100vh; background:#fffefa; color:#29241f; }
+.poster { width:51%; background:#ffda60; position:relative; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:space-between; }
+.brand { text-align:center; padding: max(52px, 11vh) 0 26px; position:relative; z-index:1; }
+.name { font-weight:1000; font-size:clamp(42px,5vw,86px); letter-spacing:-.045em; line-height:1.3; }
+.name::after { content:""; display:block; width:46%; height:.11em; background:#ff602b; border-radius:100%; transform:rotate(-3deg); margin:-.06em 0 0 auto; }
+.slogan { margin-top:20px; font-size:clamp(16px,1.45vw,24px); font-weight:600; letter-spacing:.08em; }
+.campus { width:100%; display:block; }
+.panel { flex:1; display:flex; align-items:center; justify-content:center; padding:52px 32px; }
+.form { width:100%; max-width:386px; }
+.welcome { font-weight:900; font-size:36px; line-height:1.25; }
+.dot { color:#f65324; font-size:1.25em; margin-left:3px; }
+.subtitle,.signup { color:#736e68; font-size:15px; }
+.subtitle { margin:8px 0 36px; }
+label { font-size:15px; font-weight:600; }
+.entry { background:white; display:flex; align-items:center; gap:12px; padding:0 12px 0 17px; height:54px; border:1px solid #dedbd5; border-radius:15px; margin:9px 0 23px; }
+.entry:focus-within { border-color:#e85423; box-shadow:0 0 0 3px #ffebd8; }
+.entry image { width:21px; height:21px; }
+.entry input { flex:1; min-width:0; font-size:16px; }
+.eye,.link { display:inline-flex; align-items:center; justify-content:center; background:transparent; padding:0; margin:0; height:44px; vertical-align:middle; }
+.eye { width:44px; margin-right:-8px; }
+.submit { background:#ef5020; color:white; height:54px; line-height:54px; font-weight:700; font-size:18px; border-radius:15px; margin:32px 0 14px; box-shadow:0 5px 0 #bc3810; }
+.submit:active { transform:translateY(3px); box-shadow:0 2px 0 #bc3810; }
+.arrow { position:absolute; right:22px; font-size:24px; }
+.signup { text-align:center; }
+.link { color:#c5390b; font-size:15px; font-weight:700; }
+@media (max-width:760px) {
+  .login { flex-direction:column; background:#ffda60; }
+  .poster { width:100%; height:clamp(242px, 78vw, 340px); }
+  .brand { padding:calc(24px + env(safe-area-inset-top)) 0 0; }
+  .name { font-size:34px; }
+  .slogan { display:none; }
+  .campus { position:absolute; bottom:-10%; width:100%; height:84% !important; }
+  .panel { border-radius:26px 26px 0 0; background:#fffefa; padding:24px 26px calc(18px + env(safe-area-inset-bottom)); align-items:flex-start; }
+  .welcome { font-size:26px; }
+  .subtitle { margin:4px 0 20px; }
+  .entry { margin:6px 0 15px; height:48px; }
+  .submit { margin:22px 0 10px; height:49px; line-height:49px; }
 }
-.brand { text-align: center; margin-bottom: 72rpx; }
-.brand-name { font-size: 52rpx; font-weight: 800; color: #2b2620; letter-spacing: 2rpx; }
-.card { background: #fff; border-radius: 32rpx; padding: 40rpx 36rpx 32rpx; }
-.field {
-  background: #faf8f4;
-  border: 1rpx solid #ece7dd;
-  border-radius: 18rpx;
-  padding: 26rpx 24rpx;
-  font-size: 28rpx;
-  margin-bottom: 20rpx;
-}
-.btn { margin-top: 12rpx; background: #ff7a2f; color: #fff; border-radius: 20rpx; font-weight: 600; }
-.link { text-align: center; color: #ff7a2f; font-size: 26rpx; margin-top: 32rpx; }
 </style>

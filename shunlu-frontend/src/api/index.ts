@@ -98,8 +98,8 @@ export function getNearby(params: {
   return request({ url: '/api/orders/nearby', data: params })
 }
 
-export function getMyOrders(page = 1, size = 50) {
-  return request({ url: '/api/orders/mine?page=' + page + '&size=' + size })
+export function getMyOrders(page = 1, size = 50, activeBuyerOnly = false) {
+  return request({ url: '/api/orders/mine', data: { page, size, activeBuyerOnly } })
 }
 
 export function getOrder(id: number | string) {

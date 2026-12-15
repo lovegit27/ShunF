@@ -30,13 +30,14 @@ export function request<T = any>(options: RequestOptions): Promise<T> {
       method: options.method || 'GET',
       data: options.data,
       header,
+      timeout: 15000,
       success: (res) => {
         const body = res.data as ApiResult<T> | undefined
         if (body && body.code === 0) {
           resolve(body.data)
           return
         }
-        if (res.statusCode === 401 || (body && body.code === 401)) {
+        if (options.auth !== false && (res.statusCode === 401 || body?.code === 401)) {
           // 只清理「这次请求所用」的 token：登录竞态下迟到的 401 不能踢掉新 token
           if (userStore.token === tokenAtRequest) {
             userStore.clear()
@@ -50,7 +51,7 @@ export function request<T = any>(options: RequestOptions): Promise<T> {
         reject(new Error(msg))
       },
       fail: (err) => {
-        uni.showToast({ title: '网络请求失败，检查后端是否启动', icon: 'none' })
+        uni.showToast({ title: '连接失败，请检查网络后重试', icon: 'none' })
         reject(err)
       },
     })

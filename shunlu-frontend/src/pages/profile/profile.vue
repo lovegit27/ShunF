@@ -266,44 +266,43 @@ async function logout() {
 </script>
 
 <style scoped>
-.page { padding: 16rpx; background: #f6f4ef; min-height: 100vh; }
 .card { background: #fff; border-radius: 28rpx; padding: 28rpx; margin-bottom: 20rpx; }
-.label { font-size: 26rpx; color: #8a8378; margin: 24rpx 4rpx 12rpx; display: block; }
-.muted { color: #8a8378; font-size: 26rpx; }
+.label { font-size: 26rpx; color: #696359; margin: 24rpx 4rpx 12rpx; display: block; }
+.muted { color: #696359; font-size: 26rpx; }
 .small { font-size: 22rpx; }
-.btn { margin-top: 40rpx; background: #ff7a2f; color: #fff; border-radius: 20rpx; font-weight: 600; }
+.btn { margin-top: 40rpx; background: #e94716; color: #fff; border-radius: 20rpx; font-weight: 600; }
 .btn.ghost { background: #fff; color: #2b2620; border: 1rpx solid #ece7dd; }
 .nick { font-size: 36rpx; font-weight: 800; }
 
 .tag-group { margin-bottom: 8rpx; }
-.tag-group-name { font-size: 23rpx; color: #b6aea0; margin: 14rpx 0 2rpx; }
+.tag-group-name { font-size: 23rpx; color: #777066; margin: 14rpx 0 2rpx; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 12rpx; }
-.chip { background: #f4f0e8; color: #8a8378; border-radius: 999rpx; padding: 12rpx 26rpx; font-size: 25rpx; }
-.chip.on { background: #ff7a2f; color: #fff; font-weight: 600; }
-.chip.ghost { background: #f4f0e8; color: #8a8378; }
+.chip { background: #f4f0e8; color: #696359; border-radius: 999rpx; padding: 12rpx 26rpx; font-size: 25rpx; }
+.chip.on { background: #e94716; color: #fff; font-weight: 600; }
+.chip.ghost { background: #f4f0e8; color: #696359; }
 .block-row { display: flex; align-items: center; justify-content: space-between; padding: 14rpx 0; border-top: 1rpx solid #f1ece2; }
 .block-row:first-child { border-top: none; }
 .who { font-size: 28rpx; color: #2b2620; }
 .order-tabs { display: flex; gap: 12rpx; margin: 0 6rpx 16rpx; }
-.order-tab { flex: 1; text-align: center; padding: 14rpx; border-radius: 16rpx; background: #fff; color: #8a8378; font-size: 26rpx; }
-.order-tab.on { background: #ff7a2f; color: #fff; font-weight: 600; }
+.order-tab { flex: 1; text-align: center; padding: 14rpx; border-radius: 16rpx; background: #fff; color: #696359; font-size: 26rpx; }
+.order-tab.on { background: #e94716; color: #fff; font-weight: 600; }
 .order-card { padding: 24rpx 28rpx; }
 .order-stall { font-weight: 700; font-size: 28rpx; color: #2b2620; }
 .row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8rpx; }
-.badge { font-size: 22rpx; padding: 4rpx 14rpx; border-radius: 10rpx; background: #f1ece2; color: #8a8378; }
-.badge.wait { background: #fff0e6; color: #d0601c; }
+.badge { font-size: 22rpx; padding: 4rpx 14rpx; border-radius: 10rpx; background: #f1ece2; color: #696359; }
+.badge.wait { background: #fff0e6; color: #b74311; }
 .badge.run { background: #eaf1fb; color: #2f5fa8; }
 .badge.deliver { background: #e6f6ee; color: #2f9e6f; }
 .badge.cancel { background: #f6e9ea; color: #e5484d; }
-.order-meta { display: flex; flex-wrap: wrap; gap: 8rpx 20rpx; margin-top: 10rpx; font-size: 23rpx; color: #8a8378; }
+.order-meta { display: flex; flex-wrap: wrap; gap: 8rpx 20rpx; margin-top: 10rpx; font-size: 23rpx; color: #696359; }
 
 .option { background: #faf8f4; border: 1rpx solid #ece7dd; border-radius: 18rpx; padding: 20rpx 24rpx; margin-bottom: 14rpx; }
-.option.on { border-color: #ff7a2f; background: #fff7ef; }
+.option.on { border-color: #e94716; background: #fff7ef; }
 .option-title { font-size: 27rpx; font-weight: 600; color: #2b2620; }
 
 .friend-card { background: linear-gradient(135deg, #fff7ef, #eef7f2); }
 .friend-count { font-size: 32rpx; font-weight: 800; color: #2b2620; margin-bottom: 6rpx; }
-.section-title { font-size: 26rpx; color: #8a8378; margin: 26rpx 6rpx 14rpx; }
+.section-title { font-size: 26rpx; color: #696359; margin: 26rpx 6rpx 14rpx; }
 .yuan-card { background: linear-gradient(135deg, #fff7ef, #e6f6ee); border-radius: 26rpx; padding: 26rpx; margin-bottom: 18rpx; text-align: center; }
 .yuan-big { font-size: 46rpx; }
 .yuan-title { font-size: 29rpx; font-weight: 700; color: #2b2620; margin: 6rpx 0; }

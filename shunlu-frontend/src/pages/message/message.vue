@@ -276,24 +276,23 @@ async function respond(inv: any, accept: boolean) {
 </script>
 
 <style scoped>
-.page { padding: 16rpx; background: #f6f4ef; min-height: 100vh; }
 .card { background: #fff; border-radius: 28rpx; padding: 28rpx; margin-bottom: 20rpx; }
 .summary { background: linear-gradient(135deg, #fff7ef, #eef7f2); }
 .big { font-size: 32rpx; font-weight: 800; color: #2b2620; }
-.section-title { font-size: 26rpx; color: #8a8378; margin: 26rpx 6rpx 14rpx; }
+.section-title { font-size: 26rpx; color: #696359; margin: 26rpx 6rpx 14rpx; }
 .row { display: flex; align-items: center; justify-content: space-between; }
 .who { font-size: 29rpx; font-weight: 700; color: #2b2620; }
-.badge { font-size: 22rpx; background: #fff0e6; color: #d0601c; padding: 4rpx 14rpx; border-radius: 10rpx; }
+.badge { font-size: 22rpx; background: #fff0e6; color: #b74311; padding: 4rpx 14rpx; border-radius: 10rpx; }
 .badge.green { background: #e6f6ee; color: #2f9e6f; }
-.badge.grey { background: #f1ece2; color: #8a8378; }
-.muted { color: #8a8378; font-size: 26rpx; }
+.badge.grey { background: #f1ece2; color: #696359; }
+.muted { color: #696359; font-size: 26rpx; }
 .small { font-size: 22rpx; }
 .chip-row { display: flex; gap: 16rpx; margin-top: 20rpx; }
 .chip { background: #e6f6ee; color: #2f9e6f; border-radius: 999rpx; padding: 14rpx 30rpx; font-size: 26rpx; font-weight: 600; }
-.chip.ghost { background: #f4f0e8; color: #8a8378; }
+.chip.ghost { background: #f4f0e8; color: #696359; }
 .notice-tools { display: flex; align-items: center; justify-content: space-between; margin: 0 6rpx 12rpx; }
 .notice { position: relative; }
 .notice.unread { background: #fff7ef; border: 1rpx solid #ffe1c9; }
-.unread-mark { color: #ff7a2f; font-size: 20rpx; margin-right: 8rpx; }
+.unread-mark { color: #e94716; font-size: 20rpx; margin-right: 8rpx; }
 .small-chip { padding: 8rpx 22rpx; font-size: 23rpx; }
 </style>

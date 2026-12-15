@@ -147,10 +147,18 @@ public class OrderService {
 
     /** 我的：我发布的 + 我接的单（分页） */
     public PageResp<Order> mine(Long uid, int page, int size) {
+        return mine(uid, page, size, false);
+    }
+
+    public PageResp<Order> mine(Long uid, int page, int size, boolean activeBuyerOnly) {
         int p = Math.max(1, page);
         int s = Math.max(1, Math.min(50, size));
         LambdaQueryWrapper<Order> qw = new LambdaQueryWrapper<>();
-        qw.and(w -> w.eq(Order::getBuyerId, uid).or().eq(Order::getRunnerId, uid));
+        if (activeBuyerOnly) {
+            qw.eq(Order::getBuyerId, uid).in(Order::getStatus, "待接单", "已接单", "已送达");
+        } else {
+            qw.and(w -> w.eq(Order::getBuyerId, uid).or().eq(Order::getRunnerId, uid));
+        }
         long total = orderMapper.selectCount(qw);
         qw.orderByDesc(Order::getCreatedAt).orderByDesc(Order::getId);
         qw.last("LIMIT " + s + " OFFSET " + ((long) (p - 1) * s));

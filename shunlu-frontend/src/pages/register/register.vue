@@ -1,11 +1,12 @@
 <template>
   <view class="page">
     <view class="card">
+      <view class="form-title">加入顺路带个饭</view>
       <view class="label">昵称</view>
       <input class="field" v-model="nickname" placeholder="昵称" />
 
       <view class="label">密码</view>
-      <input class="field" type="password" v-model="password" placeholder="密码（至少 4 位）" />
+      <input class="field" :password="true" v-model="password" placeholder="密码（8 至 72 位）" />
 
       <view class="label">性别</view>
       <picker :range="['男', '女']" @change="onGenderChange">
@@ -83,6 +84,7 @@ function toggleTag(t: string) {
 }
 
 async function submit() {
+  if (loading.value) return
   if (!nickname.value.trim()) {
     uni.showToast({ title: '请填写昵称', icon: 'none' })
     return
@@ -130,29 +132,19 @@ function backToLogin() {
 </script>
 
 <style scoped>
-.page { padding: 16rpx; background: #f6f4ef; min-height: 100vh; }
 .card { background: #fff; border-radius: 28rpx; padding: 28rpx; margin-bottom: 20rpx; }
-.label { font-size: 26rpx; color: #8a8378; margin: 24rpx 4rpx 12rpx; display: block; }
-.field {
-  background: #faf8f4;
-  border: 1rpx solid #ece7dd;
-  border-radius: 18rpx;
-  padding: 22rpx 24rpx;
-  font-size: 28rpx;
-  margin-bottom: 6rpx;
-}
-.muted { color: #8a8378; font-size: 26rpx; }
+.muted { color: #696359; font-size: 26rpx; }
 .small { font-size: 22rpx; }
-.btn { margin-top: 40rpx; background: #ff7a2f; color: #fff; border-radius: 20rpx; font-weight: 600; }
-.link { text-align: center; color: #ff7a2f; font-size: 26rpx; margin-top: 24rpx; }
+.btn { margin-top: 40rpx; background: #e94716; color: #fff; border-radius: 20rpx; font-weight: 600; }
+.link { text-align: center; color: #e94716; font-size: 26rpx; margin-top: 24rpx; }
 
 .tag-group { margin-bottom: 8rpx; }
-.tag-group-name { font-size: 23rpx; color: #b6aea0; margin: 14rpx 0 2rpx; }
+.tag-group-name { font-size: 23rpx; color: #777066; margin: 14rpx 0 2rpx; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 12rpx; }
-.chip { background: #f4f0e8; color: #8a8378; border-radius: 999rpx; padding: 12rpx 26rpx; font-size: 25rpx; }
-.chip.on { background: #ff7a2f; color: #fff; font-weight: 600; }
+.chip { background: #f4f0e8; color: #696359; border-radius: 999rpx; padding: 12rpx 26rpx; font-size: 25rpx; }
+.chip.on { background: #e94716; color: #fff; font-weight: 600; }
 
 .option { background: #faf8f4; border: 1rpx solid #ece7dd; border-radius: 18rpx; padding: 20rpx 24rpx; margin-bottom: 14rpx; }
-.option.on { border-color: #ff7a2f; background: #fff7ef; }
+.option.on { border-color: #e94716; background: #fff7ef; }
 .option-title { font-size: 27rpx; font-weight: 600; color: #2b2620; }
 </style>

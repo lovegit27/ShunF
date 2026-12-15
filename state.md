@@ -31,6 +31,7 @@
 
 | 维度 | 当前值 | 证据 |
 | --- | --- | --- |
+| 校园端优化 | 已完成 3/3 | PLAN-20261215-05 T3 |
 | 仓库 | `E:/ShunFood`，分支 `main`，阶段 0+1 提交 `be3843b`、阶段 2 提交 `8ca278b` 已推送；远端公开；CI 成功 run #1/#2/#4（阶段 2 run #4 `49496117280`），run #3（docs-only）在测试步骤异常秒退，已记录待观察后续 docs 提交 CI | `git log --oneline -5`、`git push origin main`、Actions 页面 |
 | 后端 | Spring Boot 3.2.5 / Java 17 目标 / MyBatis-Plus 3.5.7 / Flyway 9.22.3 / Bean Validation / Actuator / ShedLock 5.13 | `backend/pom.xml`、`backend/src/main/resources/application.yml` |
 | 后端构建产物 | `backend/target/` 本地存在，已被 `.gitignore` 排除、不再跟踪 | `git ls-files -ci --exclude-standard` |
@@ -85,6 +86,18 @@
 | K-7 | 运维 | Docker 镜像实际构建/启动、`ui-check.ps1`、多实例 WebSocket 广播（需 Redis pub/sub 或粘性会话）未在本机验证/实现 | 当前按单实例后端部署；上线前需在预发环境验证镜像与证书 | `待开始` |
 
 ## 5. 执行日志
+
+### 2026-12-15 · PLAN-20261215-05 T3 已完成
+- shunlu-frontend 运行 node node_modules/vue-tsc/bin/vue-tsc.js --noEmit、VITE_API_BASE=http://localhost:8080 下 uni build 和 uni build -p mp-weixin 均通过。Chrome 1200×800 和 390×844 截图见 dist/1200,800.png、dist/1576,890.png（本机忽略文件）。模拟订单检查密码显隐、搜索及清除、费用合计通过，见 dist/result.png。重建 H5 已移除模拟页。真机、真实服务全链路和性能倍数 [未验证]。
+
+### 2026-12-15 · PLAN-20261215-05 T2 已完成
+- 登录插画、列表搜索、并发及过期响应保护、发单费用和时间选择已写入 shunlu-frontend/src。后端新增 activeBuyerOnly，mvn.cmd -o test -q 通过 14 项，见 backend/target/surefire-reports。vue-tsc --noEmit 无报错。
+
+### 2026-12-15 · PLAN-20261215-05 T1 已完成
+- src/pages/index/index.vue 串行请求、异常清空列表，register/register.vue 密码提示与校验冲突，post/post.vue 发布后未清表单。运行验收 [未验证]。
+
+### 2026-12-15 · PLAN-20261215-05 进行中
+- 已登记 plan.md 三项任务，验收 [未验证]。
 
 ### 2026-12-15 · T-010 工程阶段 2（PLAN-20261215-04）
 

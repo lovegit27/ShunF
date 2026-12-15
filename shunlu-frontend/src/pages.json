@@ -30,21 +30,21 @@
     }
   ],
   "tabBar": {
-    "color": "#8a8378",
-    "selectedColor": "#ff7a2f",
+    "color": "#696359",
+    "selectedColor": "#d73d11",
     "backgroundColor": "#ffffff",
     "borderStyle": "black",
     "list": [
-      { "pagePath": "pages/index/index", "text": "首页" },
-      { "pagePath": "pages/post/post", "text": "发单" },
-      { "pagePath": "pages/message/message", "text": "消息" },
-      { "pagePath": "pages/profile/profile", "text": "我的" }
+      { "pagePath": "pages/index/index", "text": "首页", "iconPath": "static/home.png", "selectedIconPath": "static/home-active.png" },
+      { "pagePath": "pages/post/post", "text": "发单", "iconPath": "static/add.png", "selectedIconPath": "static/add-active.png" },
+      { "pagePath": "pages/message/message", "text": "消息", "iconPath": "static/chat.png", "selectedIconPath": "static/chat-active.png" },
+      { "pagePath": "pages/profile/profile", "text": "我的", "iconPath": "static/me.png", "selectedIconPath": "static/me-active.png" }
     ]
   },
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "顺路带个饭",
-    "navigationBarBackgroundColor": "#f6f4ef",
-    "backgroundColor": "#f6f4ef"
+    "navigationBarBackgroundColor": "#faf8f2",
+    "backgroundColor": "#faf8f2"
   }
 }

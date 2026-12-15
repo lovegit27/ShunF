@@ -146,6 +146,20 @@ class BackendIntegrationTest {
     }
 
     @Test
+    void activeBuyerFilterRunsBeforePagination() {
+        User buyer = register("首页买家", "男", "3栋", "512");
+        User runner = register("首页骑手", "男", "3栋", "608");
+        completeOrder(buyer, runner, 1L);
+        Order active = createOrder(buyer.getId(), 1L, "午饭");
+        orderService.accept(runner.getId(), active.getId());
+        PageResp<Order> page = orderService.mine(buyer.getId(), 1, 1, true);
+        assertEquals(1, page.getTotal());
+        assertEquals(active.getId(), page.getItems().get(0).getId());
+        assertEquals(0, orderService.mine(runner.getId(), 1, 1, true).getTotal());
+        assertEquals(2, orderService.mine(runner.getId(), 1, 1).getTotal());
+    }
+
+    @Test
     void concurrentAcceptHasOnlyOneWinner() throws Exception {
         User buyer = register("抢单买家", "男", "3栋", "512");
         User runnerA = register("抢单甲", "男", "3栋", "601");

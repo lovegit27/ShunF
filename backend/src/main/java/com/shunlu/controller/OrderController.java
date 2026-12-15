@@ -46,8 +46,9 @@ public class OrderController {
     @GetMapping("/mine")
     public Result<PageResp<Order>> mine(@RequestAttribute("uid") Long uid,
                                         @RequestParam(defaultValue = "1") int page,
-                                        @RequestParam(defaultValue = "20") int size) {
-        return Result.ok(orderService.mine(uid, page, size));
+                                        @RequestParam(defaultValue = "20") int size,
+                                        @RequestParam(defaultValue = "false") boolean activeBuyerOnly) {
+        return Result.ok(orderService.mine(uid, page, size, activeBuyerOnly));
     }
 
     @GetMapping("/{id}")

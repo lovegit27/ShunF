@@ -1,6 +1,7 @@
 <template>
   <view class="page">
     <view class="card">
+      <view class="form-title">今天想吃什么？</view>
       <view class="label">选档口</view>
       <picker :range="stallNames" :value="stallIndex" @change="onStallChange">
         <view class="field">{{ stallNames[stallIndex] || '请选择档口' }}</view>
@@ -21,17 +22,19 @@
       <input class="field" v-model="form.room" :placeholder="userStore.user ? userStore.user.room : '512'" />
 
       <view class="label">期望送达时间</view>
-      <input class="field" v-model="form.expectTime" placeholder="12:00" />
+      <picker mode="time" :value="form.expectTime" @change="onTimeChange">
+        <view class="field">{{ form.expectTime }}　›</view>
+      </picker>
 
       <view class="label">备注</view>
       <input class="field" v-model="form.remark" placeholder="不要香菜 / 多加辣…" />
 
       <view class="switch-row">
         <text class="grow">本单完成后向对方展示我的爱好</text>
-        <switch :checked="form.showTagsAfter" color="#ff7a2f" style="transform: scale(0.8)" @change="onShowTagsChange" />
+        <switch :checked="form.showTagsAfter" color="#e94716" style="transform: scale(0.8)" @change="onShowTagsChange" />
       </view>
 
-      <button class="btn" :disabled="submitting" @click="submit">发布带饭 🍚</button>
+      <button class="btn" :disabled="submitting" @click="submit">{{ submitting ? '发布中…' : '发布带饭 · 预计 ¥' + total }}</button>
     </view>
   </view>
 </template>
@@ -49,7 +52,7 @@ const tipNames = ['0 元', '1 元', '2 元', '3 元', '5 元']
 const tipValues = [0, 1, 2, 3, 5]
 const submitting = ref(false)
 
-const form = ref({
+const initialForm = () => ({
   items: '',
   estPrice: '15',
   room: '',
@@ -57,6 +60,13 @@ const form = ref({
   remark: '',
   showTagsAfter: true,
 })
+
+const form = ref(initialForm())
+const total = computed(() => ((Number(form.value.estPrice) || 0) + tipValues[tipIndex.value]).toFixed(2))
+
+function onTimeChange(e: any) {
+  form.value.expectTime = e.detail.value
+}
 
 const stallNames = computed(() =>
   stalls.value.map((s) => s.canteen + ' · ' + s.name + '（约¥' + s.avgPrice + '）')
@@ -87,6 +97,11 @@ function onShowTagsChange(e: any) {
 }
 
 async function submit() {
+  if (submitting.value) return
+  if (form.value.room.trim() && !/^\d{3,5}$/.test(form.value.room.trim())) {
+    uni.showToast({ title: '宿舍号应为 3 至 5 位数字', icon: 'none' })
+    return
+  }
   if (!form.value.items.trim()) {
     uni.showToast({ title: '请填写菜品', icon: 'none' })
     return
@@ -97,7 +112,7 @@ async function submit() {
     return
   }
   const estPrice = Number(form.value.estPrice)
-  if (!Number.isFinite(estPrice) || estPrice < 0) {
+  if (!/^\d{1,8}(\.\d{1,2})?$/.test(form.value.estPrice.trim())) {
     uni.showToast({ title: '请填写正确的预估饭钱', icon: 'none' })
     return
   }
@@ -113,6 +128,8 @@ async function submit() {
       remark: form.value.remark.trim(),
       showTagsAfter: form.value.showTagsAfter,
     })
+    form.value = { ...initialForm(), showTagsAfter: form.value.showTagsAfter }
+    tipIndex.value = 0
     uni.showToast({ title: '发布成功', icon: 'success' })
     uni.navigateTo({ url: '/pages/order/order?id=' + order.id })
   } catch (e) {
@@ -124,11 +141,8 @@ async function submit() {
 </script>
 
 <style scoped>
-.page { padding: 16rpx; background: #f6f4ef; min-height: 100vh; }
 .card { background: #fff; border-radius: 28rpx; padding: 28rpx; }
-.label { font-size: 26rpx; color: #8a8378; margin: 24rpx 4rpx 12rpx; display: block; }
-.field { background: #faf8f4; border: 1rpx solid #ece7dd; border-radius: 18rpx; padding: 22rpx 24rpx; font-size: 28rpx; }
 .switch-row { display: flex; align-items: center; margin-top: 28rpx; }
 .grow { flex: 1; font-size: 26rpx; color: #2b2620; }
-.btn { margin-top: 40rpx; background: #ff7a2f; color: #fff; border-radius: 20rpx; font-weight: 600; }
+.btn { margin-top: 40rpx; background: #e94716; color: #fff; border-radius: 20rpx; font-weight: 600; }
 </style>
