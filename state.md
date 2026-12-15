@@ -31,7 +31,7 @@
 
 | 维度 | 当前值 | 证据 |
 | --- | --- | --- |
-| 仓库 | `E:/ShunFood`，分支 `main`，最近提交 `f7cffef chore: 删除项目内全部 skill`，远端 `git@github.com:lovegit27/ShunF.git` | `git log --oneline -3`、`git remote -v` |
+| 仓库 | `E:/ShunFood`，分支 `main`，阶段 0+1 提交 `be3843b` 已推送 `origin/main`；远端 `git@github.com:lovegit27/ShunF.git` | `git log --oneline -3`、`git push origin main` |
 | 后端 | Spring Boot 3.2.5 / Java 17 目标 / MyBatis-Plus 3.5.7 / Flyway 9.22.3 / Bean Validation | `backend/pom.xml`、`backend/src/main/resources/application.yml` |
 | 后端构建产物 | `backend/target/` 本地存在，已被 `.gitignore` 排除、不再跟踪 | `git ls-files -ci --exclude-standard` |
 | 数据库 | MySQL 8，10 张表；Flyway 管理：`db/migration/V1__baseline.sql`（建表+种子）、`V2__constraints.sql`（昵称唯一、待回应邀约唯一生成列、索引、20 个外键）；旧手写 `schema.sql`/`migration-v2/v3.sql` 已删除 | `backend/src/main/resources/db/migration/`、`flyway_schema_history` 版本 2 |
@@ -66,7 +66,7 @@
 | `npm run type-check`（shunlu-frontend） | 2026-12-15 | 通过 | `node_modules` 已安装 |
 | `npm run build:h5`（shunlu-frontend） | 2026-12-15 | `DONE Build complete.` | 同上 |
 | `npm ci --dry-run`（shunlu-frontend） | 2026-12-15 | 通过（lock 与 package.json 同步） | 无 |
-| GitHub Actions `.github/workflows/ci.yml` | 2026-12-15 | `[未验证]` 尚未推送触发远程运行 | 推送至 `origin/main` 后查看 Actions |
+| GitHub Actions `.github/workflows/ci.yml` | 2026-12-15 | `[未验证]`：已推送 `be3843b` 触发；私有仓库缺少 `gh`/API 凭证且 browser relay 未连接，无法读取远程运行结果 | 提供 GitHub 登录/Token 或查看 Actions 页面 |
 | prod profile CORS/WS/密钥 fail-fast | 2026-11-22（历史记录） | 通过 | 需 prod 环境变量 |
 | 登录页真机尺寸验收（Chrome 639×1015） | 2026-11-22（历史记录） | 通过：仅品牌+登录，无 tabBar；注册/登录/退出/401/守卫全链路 | 后端 `:8080`、H5 `:5173` |
 
@@ -82,6 +82,17 @@
 | K-6 | 工程 | 阶段 2 待办：登录限流、JWT 吊销/刷新、WS ticket、列表分页、N+1 查询、多实例调度锁、部署与监控 | 当前仍适合小范围试跑，未达生产运维要求 | `待开始` |
 
 ## 5. 执行日志
+
+### 2026-12-15 · T-008 提交推送阶段 0+1 并确认 CI
+
+- 变更：
+  - 提交阶段 0+1 全部 68 个文件：`be3843b build: 完成工程阶段 0+1（仓库收敛、Flyway、一致性校验与 CI）`。
+  - 追加本台账条目（当前提交另计）。
+- 验证：
+  - `git push origin main` → `f7cffef..be3843b  main -> main` 成功；`git ls-remote --heads origin main` 返回 `be3843b2880ad11330f84a4b70c1d4581268d733`。
+  - 远程 CI 结果：`[未验证]`。`gh` 未安装；`curl https://api.github.com/repos/lovegit27/ShunF` 与网页 Actions 地址均返回 404（私有仓库、无可用 API Token）；`browser` relay 报扩展未连接。
+- 状态：`阻塞`
+- 后续：需要 GitHub 登录态/Token 或人工查看 Actions 页面，确认 `be3843b` 对应 CI 运行结果。
 
 ### 2026-12-15 · T-007 工程阶段 0 + 阶段 1（PLAN-20261215-03）
 
