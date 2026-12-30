@@ -21,7 +21,16 @@
       <view class="optional" @click="expanded = !expanded">兴趣与可见范围（选填）<text>{{ expanded ? '收起' : '展开' }}</text></view>
       <view v-if="expanded">
     <!-- #endif -->
-    <!-- #ifndef MP-WEIXIN -->
+    <!-- #ifdef H5 -->
+      <label class="label" for="building">宿舍楼</label>
+      <input id="building" class="field" v-model="chosenDorm" placeholder="例如 4 或 4栋" maxlength="8" />
+      <view class="dorm-hint">男生 3、4 栋 · 女生 7、8 栋</view>
+      <view class="label">宿舍号</view>
+      <input class="field" type="number" maxlength="5" v-model="room" placeholder="3 至 5 位数字，如 512" />
+      <view class="optional" @click="expanded = !expanded">兴趣与可见范围（选填）<text>{{ expanded ? '收起' : '展开' }}</text></view>
+      <view v-if="expanded">
+    <!-- #endif -->
+    <!-- #ifndef MP-WEIXIN || H5 -->
       <view class="label">性别</view>
       <picker :range="['男', '女']" @change="onGenderChange">
         <view class="field">{{ gender }}</view>
@@ -32,7 +41,8 @@
       <input class="field" v-model="room" placeholder="512" />
 
 
-    <!-- #endif -->      <view class="label">兴趣标签（最多 5 个，用于破冰）</view>
+    <!-- #endif -->
+      <view class="label">兴趣标签（最多 5 个，用于破冰）</view>
       <view class="muted small">标签只「展示」不「筛选」，负责那句「哦你也喜欢 X」</view>
       <view v-for="g in TAG_GROUPS" :key="g.name" class="tag-group">
         <view class="tag-group-name">{{ g.name }}</view>
@@ -57,7 +67,7 @@
         <view class="muted small">{{ v.hint }}</view>
       </view>
 
-<!-- #ifdef MP-WEIXIN -->
+<!-- #ifdef MP-WEIXIN || H5 -->
       </view>
     <!-- #endif -->
       <button class="btn" :disabled="loading" @click="submit">
@@ -74,6 +84,9 @@ import { register } from '../../api/index'
 import { userStore } from '../../stores/user'
 import { TAG_GROUPS, MAX_TAGS, VISIBILITY_OPTIONS } from '../../constants/tags'
 
+// #ifdef H5
+import { dorms as h5Dorms } from '../../constants/dorms'
+// #endif
 const nickname = ref('')
 const password = ref('')
 const gender = ref('男')
@@ -82,20 +95,26 @@ const loading = ref(false)
 const picked = ref<string[]>([])
 const tagVisibility = ref('after')
 
-// #ifdef MP-WEIXIN
+// #ifdef MP-WEIXIN || H5
 const expanded = ref(false)
-const dorms = [3, 4, 7, 8].map(n => ({ name: n + '栋', gender: n < 5 ? '男' : '女' }))
 const chosenDorm = ref('')
+// #endif
+// #ifdef MP-WEIXIN
+const dorms = [3, 4, 7, 8].map(n => ({ name: n + '栋', gender: n < 5 ? '男' : '女' }))
 function chooseDorm(d: typeof dorms[number]) {
   chosenDorm.value = d.name
   gender.value = d.gender
 }
 // #endif
 const building = computed(() => {
+  // #ifdef H5
+  const value = chosenDorm.value.replace(/\s/g, '')
+  return /^\d+$/.test(value) ? value + '栋' : value
+  // #endif
   // #ifdef MP-WEIXIN
   return chosenDorm.value
   // #endif
-  // #ifndef MP-WEIXIN
+  // #ifndef MP-WEIXIN || H5
   return gender.value === '男' ? '3栋' : '7栋'
   // #endif
 })
@@ -130,9 +149,9 @@ async function submit() {
     uni.showToast({ title: '密码最多 72 位', icon: 'none' })
     return
   }
-// #ifdef MP-WEIXIN
+// #ifdef MP-WEIXIN || H5
   if (!building.value || !/^\d{3,5}$/.test(room.value.trim())) {
-    uni.showToast({ title: !building.value ? '请选择宿舍楼' : '宿舍号应为 3 至 5 位数字', icon: 'none' })
+    uni.showToast({ title: !building.value ? '请填写宿舍楼' : '宿舍号应为 3 至 5 位数字', icon: 'none' })
     return
   }
 // #endif
@@ -140,6 +159,14 @@ async function submit() {
     uni.showToast({ title: '请填写宿舍号', icon: 'none' })
     return
   }
+  // #ifdef H5
+  const selected = h5Dorms.find(d => d.name === building.value)
+  if (!selected) {
+    uni.showToast({ title: '目前开放 3、4、7、8 栋', icon: 'none' })
+    return
+  }
+  gender.value = selected.gender
+  // #endif
   loading.value = true
   try {
     const data: any = await register({
@@ -186,7 +213,7 @@ function backToLogin() {
 .option { background: #faf8f4; border: 1rpx solid #ece7dd; border-radius: 18rpx; padding: 20rpx 24rpx; margin-bottom: 14rpx; }
 .option.on { border-color: #e94716; background: #fff7ef; }
 .option-title { font-size: 27rpx; font-weight: 600; color: #2b2620; }
-/* #ifdef MP-WEIXIN */
+/* #ifdef MP-WEIXIN || H5 */
 .dorms,.optional { display:flex; gap:12rpx; justify-content:space-between; }
 .dorm { flex:1; background:#f6f4ee; border-radius:24rpx; text-align:center; font-size:24rpx; padding:18rpx 0; }
 .dorm view { font-weight:bold; font-size:32rpx; }
@@ -194,5 +221,8 @@ function backToLogin() {
 .note { margin-top:16rpx; font-size:24rpx; color:#655e56; }
 .optional { padding:36rpx 0 0; font-size:28rpx; font-weight:600; }
 .optional text { color:#b43810; }
+/* #endif */
+/* #ifdef H5 */
+.dorm-hint { margin-top:6px; font-size:13px; color:#696359; }
 /* #endif */
 </style>

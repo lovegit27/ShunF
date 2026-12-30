@@ -3,6 +3,7 @@ package com.shunlu.controller;
 import com.shunlu.common.Result;
 import com.shunlu.common.TokenService;
 import com.shunlu.dto.AuthResp;
+import com.shunlu.dto.DormReq;
 import com.shunlu.dto.LoginReq;
 import com.shunlu.dto.ProfileReq;
 import com.shunlu.dto.RegisterReq;
@@ -43,6 +44,11 @@ public class AuthController {
     @PostMapping("/login")
     public Result<AuthResp> login(@Valid @RequestBody LoginReq req) {
         return Result.ok(authService.login(req));
+    }
+
+    @PostMapping("/dorm")
+    public Result<User> updateDorm(@RequestAttribute("uid") Long uid, @Valid @RequestBody DormReq req) {
+        return Result.ok(authService.updateDorm(uid, req.building(), req.room()));
     }
 
     @GetMapping("/me")

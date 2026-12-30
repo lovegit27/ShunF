@@ -18,11 +18,15 @@ export const userStore = reactive({
   token: (uni.getStorageSync(KEY_TOKEN) || '') as string,
   user: (uni.getStorageSync(KEY_USER) || null) as UserInfo | null,
 
+  updateUser(user: UserInfo) {
+    this.user = user
+    uni.setStorageSync(KEY_USER, user)
+  },
+
   setAuth(token: string, user: UserInfo) {
     this.token = token
-    this.user = user
     uni.setStorageSync(KEY_TOKEN, token)
-    uni.setStorageSync(KEY_USER, user)
+    this.updateUser(user)
     uni.$emit('auth:login')
   },
 

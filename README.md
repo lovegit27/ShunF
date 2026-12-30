@@ -6,6 +6,12 @@
 > 开发中使用的 Skill 及作用见 [项目Skill使用说明.md](项目Skill使用说明.md)。  
 > 计划与执行记录见 [plan.md](plan.md)、[state.md](state.md)（后续工作必须同步维护）。
 
+## MVP 发布范围
+
+优先上线 Web/H5。先验证同楼发单、接单与履约需求。微信小程序暂停迭代，待需求验证、企业主体备案及类目资质就绪后再推进。
+
+H5 仅在注册时要求填写宿舍楼和宿舍号（男生 3、4 栋，女生 7、8 栋），楼栋可输入数字或带「栋」的名称。登录只需昵称和密码，直接使用账号中保存的地址。已登录用户可在「我的 → 修改宿舍」调整。已有订单地址保持不变。前端和后端须一起更新，宿舍修改通过已登录接口 `POST /api/auth/dorm` 保存。
+
 ## 目录结构
 
 ```
@@ -266,7 +272,9 @@ cp .env.example .env
 
 # 2. 部署前检查生产配置（必填项、密钥长度、https 白名单/API 地址）
 set -a; . ./.env; set +a
-bash scripts/check-prod-env.sh
+bash scripts/check-prod-env.sh --compose
+docker compose config -q
+test -s deploy/certs/fullchain.pem && test -s deploy/certs/privkey.pem
 
 # 3. 构建并启动
 docker compose up -d --build

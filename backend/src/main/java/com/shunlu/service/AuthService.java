@@ -57,14 +57,7 @@ public class AuthService {
             throw new BizException(400, "楼栋不能为空");
         }
         String building = req.getBuilding().trim();
-        boolean maleBuilding = "3栋".equals(building) || "4栋".equals(building);
-        boolean femaleBuilding = "7栋".equals(building) || "8栋".equals(building);
-        if ("男".equals(req.getGender()) && !maleBuilding) {
-            throw new BizException(400, "男生楼栋只能是 3栋 / 4栋");
-        }
-        if ("女".equals(req.getGender()) && !femaleBuilding) {
-            throw new BizException(400, "女生楼栋只能是 7栋 / 8栋");
-        }
+        validateBuilding(req.getGender(), building);
         if (req.getRoom() == null || req.getRoom().trim().isEmpty()) {
             throw new BizException(400, "宿舍号不能为空");
         }
@@ -101,6 +94,28 @@ public class AuthService {
             throw new BizException(409, "昵称已被占用");
         }
         return new AuthResp(tokenService.create(u.getId(), 0), u);
+    }
+
+    private void validateBuilding(String gender, String building) {
+        boolean maleBuilding = "3栋".equals(building) || "4栋".equals(building);
+        boolean femaleBuilding = "7栋".equals(building) || "8栋".equals(building);
+        if ("男".equals(gender) && !maleBuilding) {
+            throw new BizException(400, "男生楼栋只能是 3栋 / 4栋");
+        }
+        if ("女".equals(gender) && !femaleBuilding) {
+            throw new BizException(400, "女生楼栋只能是 7栋 / 8栋");
+        }
+    }
+
+    @Transactional
+    public User updateDorm(Long uid, String building, String room) {
+        User user = me(uid);
+        validateBuilding(user.getGender(), building);
+        userMapper.update(null, new LambdaUpdateWrapper<User>()
+                .eq(User::getId, uid)
+                .set(User::getBuilding, building)
+                .set(User::getRoom, room));
+        return me(uid);
     }
 
     public AuthResp login(LoginReq req) {

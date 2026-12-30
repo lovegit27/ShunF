@@ -33,6 +33,8 @@
 | --- | --- | --- |
 | 校园端优化 | 已完成 3/3 | PLAN-20261215-05 T3 |
 | 微信校园推广体验 | 已完成 3/3 | PLAN-20261215-06 |
+| H5 上线与楼栋选择 | 已完成 3/3 | PLAN-20261215-07 |
+| H5 注册填写宿舍楼 | 已完成 3/3 | PLAN-20261215-08 |
 | 仓库 | `E:/ShunFood`，分支 `main`，阶段 0+1 提交 `be3843b`、阶段 2 提交 `8ca278b` 已推送；远端公开；CI 成功 run #1/#2/#4（阶段 2 run #4 `49496117280`），run #3（docs-only）在测试步骤异常秒退，已记录待观察后续 docs 提交 CI | `git log --oneline -5`、`git push origin main`、Actions 页面 |
 | 后端 | Spring Boot 3.2.5 / Java 17 目标 / MyBatis-Plus 3.5.7 / Flyway 9.22.3 / Bean Validation / Actuator / ShedLock 5.13 | `backend/pom.xml`、`backend/src/main/resources/application.yml` |
 | 后端构建产物 | `backend/target/` 本地存在，已被 `.gitignore` 排除、不再跟踪 | `git ls-files -ci --exclude-standard` |
@@ -87,6 +89,30 @@
 | K-7 | 运维 | Docker 镜像实际构建/启动、`ui-check.ps1`、多实例 WebSocket 广播（需 Redis pub/sub 或粘性会话）未在本机验证/实现 | 当前按单实例后端部署；上线前需在预发环境验证镜像与证书 | `待开始` |
 
 ## 5. 执行日志
+
+### 2026-12-15 · PLAN-20261215-08 T3 已完成
+- vue-tsc --noEmit、uni build H5 通过。Chrome 在本机 4279 联调测试库：注册输入 4、507，退出后仅昵称密码登录，资料保留 4栋 507。截图 shunlu-frontend/dist/1190,920.png；临时测试页已移除。
+
+### 2026-12-15 · PLAN-20261215-08 T2 已完成
+- login.vue 和 api/request.ts 恢复原始登录流程，去掉临时 token；register.vue 接受 4 或 4栋等写法，README 已同步。
+
+### 2026-12-15 · PLAN-20261215-08 T1 已完成
+- 核对 git diff：登录新增的楼栋拦截、临时 token 和换楼弹窗均由上一轮引入，注册和个人资料可独立使用。
+
+### 2026-12-15 · PLAN-20261215-08 T0 进行中
+- 按用户纠正调整 H5 认证入口。验证 [未验证]。
+
+### 2026-12-15 · PLAN-20261215-07 T3 已完成
+- mvn.cmd -o test -q 15/15 通过，mvn.cmd -o -q -DskipTests package 成功。vue-tsc --noEmit 和 uni build（H5，API 127.0.0.1:18080）通过。本机 Chrome 390×844 使用 shunlu_test 验证注册 4 栋、资料改 3 栋、未选拦截、登录改 4 栋 511、刷新持久化，见 shunlu-frontend/dist/1190,935.png（本机忽略文件）。临时测试页已清理。4279 返回 HTTP 200，18080 健康 UP。bash -n 与临时参数 --compose、docker compose config -q 通过，示例值和混入 HTTP 来源被拒。生产域名、证书与公网部署 [未验证]，按用户选择不发布。
+
+### 2026-12-15 · PLAN-20261215-07 T2 已完成
+- H5 登录、注册与个人页共用 DormPicker。增加已认证 POST /api/auth/dorm 与集成用例。README 明确发布顺序，check-prod-env.sh --compose 对齐 MySQL 配置，保留独立数据源模式。
+
+### 2026-12-15 · PLAN-20261215-07 T1 已完成
+- H5 login.vue 未选择楼栋，register.vue 仅自动匹配 3/7 栋，AuthService 实际支持 3/4/7/8 栋。生产 .env 与 deploy/certs 缺失。
+
+### 2026-12-15 · PLAN-20261215-07 T0 进行中
+- MVP 转向 Web/H5，小程序后续以需求验证、企业主体备案及类目资质为前提。验收 [未验证]。
 
 ### 2026-12-15 · PLAN-20261215-06 T3 已完成
 - shunlu-frontend 中 vue-tsc --noEmit、VITE_API_BASE=http://localhost:8080 下 uni build -p mp-weixin 与 uni build 均通过。node --test tests/weixin.cjs 7/7 通过（模拟交互、时间边界、楼层、分享与平台隔离）。检查 dist/build/mp-weixin/pages/index/index.json 与 WXML，git diff --check 通过。AppID 为空，真机、真实转发与生产联调 [未验证]。

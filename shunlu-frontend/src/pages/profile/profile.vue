@@ -4,6 +4,19 @@
       <view class="card">
         <view class="nick">{{ userStore.user?.nickname }}</view>
         <view class="muted">{{ userStore.user?.gender }}生 · {{ userStore.user?.building }} · {{ userStore.user?.room }}</view>
+        <!-- #ifdef H5 -->
+        <button v-if="!editingDorm" class="edit-dorm" @click="startDormEdit">修改宿舍</button>
+        <view v-else class="address">
+          <DormPicker v-model="building" :gender="userStore.user?.gender" :disabled="savingDorm" />
+          <view class="label">宿舍号</view>
+          <input class="field" v-model="room" type="number" maxlength="5" placeholder="3 至 5 位数字" />
+          <view class="muted">仅影响之后的发单和匹配，已有订单地址不变。</view>
+          <view class="dorm-actions">
+            <button :disabled="savingDorm" @click="editingDorm = false">取消</button>
+            <button :disabled="savingDorm" @click="saveDorm">保存宿舍</button>
+          </view>
+        </view>
+        <!-- #endif -->
         <view class="tag-line">
           <text v-if="myTags.length === 0" class="muted small">还没选兴趣标签</text>
           <text class="tag" v-for="t in myTags" :key="t">{{ t }}</text>
@@ -144,6 +157,40 @@ import {
   visibilityLabel,
   parseTags,
 } from '../../constants/tags'
+
+// #ifdef H5
+import DormPicker from '../../components/DormPicker.vue'
+import { updateDorm } from '../../api/index'
+const editingDorm = ref(false)
+const building = ref('')
+const room = ref('')
+const savingDorm = ref(false)
+function startDormEdit() {
+  building.value = userStore.user?.building || ''
+  room.value = userStore.user?.room || ''
+  editingDorm.value = true
+}
+async function saveDorm() {
+  if (savingDorm.value) return
+  if (!/^\d{3,5}$/.test(room.value)) {
+    uni.showToast({ title: '宿舍号应为 3 至 5 位数字', icon: 'none' })
+    return
+  }
+  const token = userStore.token
+  savingDorm.value = true
+  try {
+    const user = await updateDorm(building.value, room.value)
+    if (userStore.token !== token) return
+    userStore.updateUser(user)
+    editingDorm.value = false
+    uni.showToast({ title: '宿舍已更新', icon: 'success' })
+  } catch {
+    // 请求层已提示，保留编辑状态。
+  } finally {
+    savingDorm.value = false
+  }
+}
+// #endif
 
 const saving = ref(false)
 
@@ -343,5 +390,13 @@ async function logout() {
 .route { display:flex; align-items:center; justify-content:space-between; font-size:28rpx; font-weight:600; padding:24rpx 0 8rpx; margin-top:18rpx; border-top:2rpx dashed #dedbd4; line-height:1.6; }
 .route text { color:#ae360c; }
 .roommates { font-size:29rpx; background:#ffda60; border-radius:24rpx; margin-bottom:24rpx; line-height:86rpx; }
+/* #endif */
+/* #ifdef H5 */
+.edit-dorm { font-size:14px; background:#ffda60; width:108px; margin:12px 0; border-radius:22px; }
+.address { margin:18px 0; }
+.address .muted { margin-top:10px; }
+.dorm-actions { display:flex; gap:12px; margin-top:14px; }
+.dorm-actions button { flex:1; font-size:15px; }
+.dorm-actions button:last-child { background:#ffda60; }
 /* #endif */
 </style>

@@ -146,6 +146,21 @@ class BackendIntegrationTest {
     }
 
     @Test
+    void dormCorrectionChangesFutureOrdersOnly() throws Exception {
+        User buyer = register("改楼同学", "女", "7栋", "310");
+        Order previous = createOrder(buyer.getId(), 1L, "早饭");
+        String token = loginToken("改楼同学");
+        String url = "/api/auth/dorm";
+        assertEquals(400, postJson(url, token, "{\"building\":\"4栋\",\"room\":\"513\"}").get("code").asInt());
+        assertEquals(400, postJson(url, token, "{\"building\":\"8栋\",\"room\":\"x\"}").get("code").asInt());
+        assertEquals("7栋", getJson("/api/auth/me", token).at("/data/building").asText());
+        assertEquals(0, postJson(url, token, "{\"building\":\"8栋\",\"room\":\"513\"}").get("code").asInt());
+        assertEquals("513", getJson("/api/auth/me", token).at("/data/room").asText());
+        assertEquals("7栋", orderService.detail(buyer.getId(), previous.getId()).getBuilding());
+        assertEquals("8栋", createOrder(buyer.getId(), 1L, "午饭").getBuilding());
+    }
+
+    @Test
     void activeBuyerFilterRunsBeforePagination() {
         User buyer = register("首页买家", "男", "3栋", "512");
         User runner = register("首页骑手", "男", "3栋", "608");

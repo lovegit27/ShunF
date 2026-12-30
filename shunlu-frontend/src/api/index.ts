@@ -45,6 +45,14 @@ export function login(data: { nickname: string; password: string }) {
   return request({ url: '/api/auth/login', method: 'POST', data, auth: false })
 }
 
+// #ifdef H5
+export function updateDorm(building: string, room: string) {
+  return request<import('../stores/user').UserInfo>({
+    url: '/api/auth/dorm', method: 'POST', data: { building, room },
+  })
+}
+// #endif
+
 export function getMe() {
   return request({ url: '/api/auth/me' })
 }
